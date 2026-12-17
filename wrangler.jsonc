@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "alice-blog-worker",
+  "main": "dist/worker.js",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "alice-blog-db",
+      "database_id": "4022fa17-7d59-44a9-8cb9-bdeaea5f085e"
+    }
+  ],
+  "triggers": {
+    "crons": ["0 18 * * *"]
+  }
+}
