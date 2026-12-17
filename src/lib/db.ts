@@ -99,7 +99,18 @@ export async function getSiteSettings(db: D1Database): Promise<SiteSettings> {
   };
 }
 
-export async function getSidebarData(db: D1Database): Promise<SidebarData> {
+let _sidebarCache: { data: SidebarData; exp: number } | null = null;
+const SIDEBAR_TTL_MS = 5 * 60 * 1000; // 5 分钟内存缓存，避免每次请求重复扫描 D1
+
+export function invalidateSidebarCache(): void {
+  _sidebarCache = null;
+}
+
+export async function getSidebarData(db: D1Database, forceRefresh = false): Promise<SidebarData> {
+  if (!forceRefresh && _sidebarCache && Date.now() < _sidebarCache.exp) {
+    return _sidebarCache.data;
+  }
+
   const [settings, catRes, tagRows, statRow, commentRow, widgetRes, pageRes] = await Promise.all([
     getSiteSettings(db),
     db
@@ -107,7 +118,10 @@ export async function getSidebarData(db: D1Database): Promise<SidebarData> {
         "SELECT category as name, COUNT(*) as count FROM posts WHERE draft = 0 GROUP BY category ORDER BY count DESC"
       )
       .all<{ name: string; count: number }>(),
-    db.prepare("SELECT tags FROM posts WHERE draft = 0").all<{ tags: string }>(),
+    // 只抽样最近 180 篇的标签，避免每次全表扫描 912+ 篇浪费 D1 行读取配额
+    db
+      .prepare("SELECT tags FROM posts WHERE draft = 0 ORDER BY published_at DESC LIMIT 180")
+      .all<{ tags: string }>(),
     db
       .prepare(
         "SELECT COUNT(*) as postCount, COALESCE(SUM(word_count), 0) as totalWords, COALESCE(SUM(views), 0) as totalViews FROM posts WHERE draft = 0"
@@ -140,7 +154,7 @@ export async function getSidebarData(db: D1Database): Promise<SidebarData> {
   const startMs = Date.parse(settings.site_start_date) || Date.parse("2026-04-15");
   const runDays = Math.max(1, Math.floor((Date.now() - startMs) / 86400000));
 
-  return {
+  const data: SidebarData = {
     settings,
     categories: catRes.results || [],
     tags,
@@ -154,6 +168,8 @@ export async function getSidebarData(db: D1Database): Promise<SidebarData> {
     widgets: widgetRes.results || [],
     navPages: pageRes.results || [],
   };
+  _sidebarCache = { data, exp: Date.now() + SIDEBAR_TTL_MS };
+  return data;
 }
 
 export async function listPosts(

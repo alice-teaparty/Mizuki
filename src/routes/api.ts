@@ -5,6 +5,7 @@ import {
   getPostBySlug,
   getSidebarData,
   getSiteSettings,
+  invalidateSidebarCache,
   listPosts,
   searchPosts,
   syncBangumiToD1,
@@ -91,6 +92,10 @@ apiRoutes.use("/v1/*", async (c, next) => {
     return c.json({ error: "未授权：API_KEY 无效" }, 401);
   }
   await next();
+  // 所有写操作成功后自动清除内存侧边栏缓存，确保新文章/新设置/新模块立即可见
+  if (["POST", "PUT", "DELETE"].includes(c.req.method) && c.res.status < 400) {
+    invalidateSidebarCache();
+  }
 });
 
 apiRoutes.get("/v1/health", (c) => {

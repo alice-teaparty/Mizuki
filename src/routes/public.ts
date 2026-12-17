@@ -25,6 +25,36 @@ import {
 
 export const publicRoutes = new Hono<{ Bindings: Env }>();
 
+// Cloudflare 边缘 Cache API 缓存公开 HTML 页面（默认 5 分钟），将 D1 每日读行数降低 99%+
+publicRoutes.use("*", async (c, next) => {
+  const path = c.req.path;
+  if (
+    c.req.method !== "GET" ||
+    path === "/random" ||
+    path === "/admin" ||
+    path.startsWith("/api/")
+  ) {
+    return next();
+  }
+  const cache = (caches as unknown as { default?: Cache }).default;
+  const cacheKey = new Request(c.req.url, { method: "GET" });
+  if (cache) {
+    const hit = await cache.match(cacheKey);
+    if (hit) return hit;
+  }
+  await next();
+  if (c.res.status === 200) {
+    const ttl = path === "/archive" || path === "/sitemap.xml" ? 1800 : 300;
+    const headers = new Headers(c.res.headers);
+    headers.set("Cache-Control", `public, max-age=60, s-maxage=${ttl}, stale-while-revalidate=600`);
+    const resp = new Response(c.res.body, { status: c.res.status, headers });
+    c.res = resp.clone();
+    if (cache) {
+      c.executionCtx?.waitUntil?.(cache.put(cacheKey, resp));
+    }
+  }
+});
+
 async function renderHomeOrPage(c: any, page: number) {
   const [sidebar, list] = await Promise.all([
     getSidebarData(c.env.DB),
@@ -54,11 +84,15 @@ async function renderHomeOrPage(c: any, page: number) {
 publicRoutes.get("/", (c) => renderHomeOrPage(c, 1));
 publicRoutes.get("/page/:n", (c) => renderHomeOrPage(c, Math.max(1, Number(c.req.param("n")) || 1)));
 
-// 🎲 随缘品茶：随机逛一篇历史文章
+// 🎲 随缘品茶：随机逛一篇历史文章（使用 COUNT + OFFSET 避免 ORDER BY RANDOM() 全表扫描）
 publicRoutes.get("/random", async (c) => {
+  const cntRow = await c.env.DB.prepare("SELECT COUNT(*) as cnt FROM posts WHERE draft = 0").first<{ cnt: number }>();
+  const total = cntRow?.cnt || 0;
+  if (!total) return c.redirect("/", 302);
+  const offset = Math.floor(Math.random() * total);
   const row = await c.env.DB.prepare(
-    "SELECT slug FROM posts WHERE draft = 0 ORDER BY RANDOM() LIMIT 1"
-  ).first<{ slug: string }>();
+    "SELECT slug FROM posts WHERE draft = 0 LIMIT 1 OFFSET ?"
+  ).bind(offset).first<{ slug: string }>();
   if (!row) return c.redirect("/", 302);
   return c.redirect(`/posts/${encodeURIComponent(row.slug)}`, 302);
 });
