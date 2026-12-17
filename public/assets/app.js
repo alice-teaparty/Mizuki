@@ -296,12 +296,13 @@
   });
   window.addEventListener("popstate", () => navigatePjax(window.location.href, false));
 
-  // 7. 持久化音乐播放器（接 mapi.aliceteaparty.top）
+  // 7. 持久化音乐播放器（优先自建 mapi.aliceteaparty.top，超时/522 自动平滑切换备用 Meting 源）
   function initMusicPlayer() {
     const fab = document.getElementById("music-fab");
     if (!fab || !cfg.musicEnabled) return;
     const audio = new Audio();
-    audio.crossOrigin = "anonymous";
+    // 不强设 crossOrigin="anonymous"，避免部分音频 CDN 未带 CORS 头导致无法播放
+    audio.preload = "metadata";
     let tracks = [];
     let current = 0;
 
@@ -346,6 +347,10 @@
     audio.addEventListener("play", () => { playBtn.textContent = "⏸"; coverEl.classList.add("spinning"); });
     audio.addEventListener("pause", () => { playBtn.textContent = "▶"; coverEl.classList.remove("spinning"); });
     audio.addEventListener("ended", () => renderTrack(current + 1, true));
+    audio.addEventListener("error", () => {
+      // 单曲加载失败时自动跳下一首（避免死循环仅尝试一次）
+      if (tracks.length > 1 && !audio.paused) renderTrack(current + 1, true);
+    });
     audio.addEventListener("timeupdate", () => {
       if (audio.duration) fillEl.style.width = (audio.currentTime / audio.duration) * 100 + "%";
     });
@@ -355,29 +360,57 @@
       audio.currentTime = ((e.clientX - rect.left) / rect.width) * audio.duration;
     };
 
-    const apiUrl = (cfg.metingApi || "")
-      .replace(":server", cfg.musicServer || "netease")
-      .replace(":type", "playlist")
-      .replace(":id", cfg.musicPlaylistId || "17889254073")
-      .replace(":auth", "")
-      .replace(":r", String(Date.now()));
+    const server = cfg.musicServer || "netease";
+    const pid = cfg.musicPlaylistId || "17889254073";
+    const buildUrl = (tpl) =>
+      (tpl || "")
+        .replace(":server", server)
+        .replace(":type", "playlist")
+        .replace(":id", pid)
+        .replace(":auth", "")
+        .replace(":r", String(Date.now()));
 
-    fetch(apiUrl)
-      .then((r) => r.json())
-      .then((data) => {
-        if (!Array.isArray(data) || !data.length) return;
-        tracks = data;
-        listEl.innerHTML = tracks
-          .map((t, i) => `<div class="music-track" data-idx="${i}">${i + 1}. ${escapeHtml(t.title || t.name)} - ${escapeHtml(t.author || t.artist)}</div>`)
-          .join("");
-        listEl.querySelectorAll(".music-track").forEach((el) => {
-          el.onclick = () => renderTrack(Number(el.dataset.idx), true);
-        });
-        renderTrack(0, false);
-      })
-      .catch(() => {
-        titleEl.textContent = "歌单暂不可用";
-      });
+    const candidates = [
+      buildUrl(cfg.metingApi),
+      `https://api.i-meto.com/meting/api?server=${encodeURIComponent(server)}&type=playlist&id=${encodeURIComponent(pid)}`,
+      `https://api.injahow.cn/meting/?server=${encodeURIComponent(server)}&type=playlist&id=${encodeURIComponent(pid)}`,
+      `https://api.qijieya.cn/meting/?server=${encodeURIComponent(server)}&type=playlist&id=${encodeURIComponent(pid)}`,
+    ].filter(Boolean);
+
+    async function fetchWithTimeout(url, ms = 4500) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), ms);
+      try {
+        const r = await fetch(url, { signal: ctrl.signal });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const data = await r.json();
+        if (!Array.isArray(data) || !data.length) throw new Error("empty");
+        return data;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    (async () => {
+      for (const url of candidates) {
+        try {
+          const data = await fetchWithTimeout(url, 4500);
+          tracks = data;
+          listEl.innerHTML = tracks
+            .map((t, i) => `<div class="music-track" data-idx="${i}">${i + 1}. ${escapeHtml(t.title || t.name)} - ${escapeHtml(t.author || t.artist)}</div>`)
+            .join("");
+          listEl.querySelectorAll(".music-track").forEach((el) => {
+            el.onclick = () => renderTrack(Number(el.dataset.idx), true);
+          });
+          renderTrack(0, false);
+          return;
+        } catch {
+          // 当前源超时或 522，继续尝试下一个备用 Meting 源
+        }
+      }
+      titleEl.textContent = "歌单暂不可用";
+      artistEl.textContent = "点击刷新重试";
+    })();
   }
 
   initThemeControls();

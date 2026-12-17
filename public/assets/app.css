@@ -482,7 +482,7 @@ img { max-width: 100%; height: auto; }
   background: color-mix(in oklch, var(--card) 92%, transparent);
   backdrop-filter: blur(14px);
   border: 1px solid var(--border); border-radius: 18px;
-  box-shadow: var(--shadow-hover); width: 300px; overflow: hidden;
+  box-shadow: var(--shadow-hover); width: 336px; overflow: hidden;
   transition: width .25s ease, transform .2s ease;
 }
 .music-fab.collapsed { width: 54px; height: 54px; border-radius: 50%; }
