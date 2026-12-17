@@ -60,6 +60,13 @@
     clearInterval(heroTimer);
     clearTimeout(typeTimer);
     const slides = document.querySelectorAll(".hero-slide");
+    // 移动端竖屏自动切换为 mobile_banners，加载更贴合构图
+    if (window.innerWidth <= 768 && Array.isArray(cfg.mobileBanners) && cfg.mobileBanners.length) {
+      slides.forEach((el, idx) => {
+        const mUrl = cfg.mobileBanners[idx % cfg.mobileBanners.length];
+        if (mUrl) el.style.backgroundImage = `url('${mUrl}')`;
+      });
+    }
     if (slides.length > 1) {
       let idx = 0;
       heroTimer = setInterval(() => {
@@ -274,6 +281,14 @@
       document.title = doc.title;
       if (push) history.pushState({}, "", url);
       window.scrollTo({ top: 0, behavior: "instant" });
+      const bar = document.getElementById("read-progress");
+      if (bar) bar.style.width = "0%";
+      // 同步导航栏高亮
+      const pathname = new URL(url).pathname;
+      document.querySelectorAll(".nav-link").forEach((a) => {
+        const href = a.getAttribute("href") || "";
+        a.classList.toggle("active", href === pathname || (href === "/" && pathname.startsWith("/page/")));
+      });
       document.getElementById("nav-links")?.classList.remove("mobile-open");
       bindPageInteractions();
     } catch {
@@ -413,10 +428,10 @@
     })();
   }
 
-  // 8. 轻盈飘落樱花特效 + 沉浸单栏阅读 + 右侧悬浮快捷条
-  function initSakuraAndRail() {
-    const canvas = document.getElementById("sakura-canvas");
-    const sakuraBtns = [document.getElementById("btn-sakura"), document.getElementById("rail-sakura")].filter(Boolean);
+  // 8. 爱丽丝仙境茶会星芒 & 扑克微粒特效 + 沉浸单栏阅读 + 右侧悬浮快捷条
+  function initWonderlandAndRail() {
+    const canvas = document.getElementById("wonderland-canvas");
+    const fxBtns = [document.getElementById("btn-fx"), document.getElementById("rail-fx")].filter(Boolean);
     const zenBtns = [document.getElementById("btn-zen"), document.getElementById("rail-zen")].filter(Boolean);
     const topBtn = document.getElementById("rail-top");
     const cmtBtn = document.getElementById("rail-comments");
@@ -441,8 +456,8 @@
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     let rafId = null;
-    let enabled = localStorage.getItem("alice_sakura") !== "0";
-    let petals = [];
+    let enabled = localStorage.getItem("alice_fx") !== "0";
+    let particles = [];
 
     const resize = () => {
       canvas.width = window.innerWidth;
@@ -451,57 +466,98 @@
     resize();
     window.addEventListener("resize", resize);
 
-    const makePetal = (randomY = false) => ({
-      x: Math.random() * canvas.width,
-      y: randomY ? Math.random() * canvas.height : -16,
-      r: 5 + Math.random() * 5,
-      vx: -0.35 + Math.random() * 0.9,
-      vy: 0.65 + Math.random() * 0.85,
-      rot: Math.random() * Math.PI * 2,
-      vrot: (Math.random() - 0.5) * 0.03,
-      sway: Math.random() * Math.PI * 2,
-      alpha: 0.55 + Math.random() * 0.32,
-    });
+    const SUITS = ["♥", "♦", "♠", "♣"];
+    const makeParticle = (randomY = false) => {
+      const roll = Math.random();
+      const kind = roll < 0.56 ? "star" : roll < 0.82 ? "suit" : "dot";
+      return {
+        kind,
+        suit: SUITS[Math.floor(Math.random() * SUITS.length)],
+        x: Math.random() * canvas.width,
+        y: randomY ? Math.random() * canvas.height : canvas.height + 18,
+        r: kind === "star" ? 4.5 + Math.random() * 4.5 : kind === "suit" ? 9 + Math.random() * 5 : 2 + Math.random() * 2.5,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: -(0.28 + Math.random() * 0.45), // 像茶香与仙境星尘一样轻盈向上飘浮
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.015,
+        phase: Math.random() * Math.PI * 2,
+        twinkle: 0.02 + Math.random() * 0.025,
+        isGold: Math.random() < 0.48,
+      };
+    };
 
-    const drawPetal = (p) => {
+    const drawFourStar = (r) => {
+      const inner = r * 0.3;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * Math.PI) / 4;
+        const dist = i % 2 === 0 ? r : inner;
+        const px = Math.cos(ang) * dist;
+        const py = Math.sin(ang) * dist;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    const getPalette = () => {
+      const hue = Number(getComputedStyle(document.documentElement).getPropertyValue("--hue")) || 265;
+      const dark = document.documentElement.classList.contains("dark");
+      return {
+        primary: dark ? `hsla(${hue}, 82%, 78%, 1)` : `hsla(${hue}, 68%, 62%, 1)`,
+        gold: dark ? "hsla(44, 92%, 76%, 1)" : "hsla(38, 86%, 56%, 1)",
+        rose: dark ? "hsla(342, 85%, 76%, 1)" : "hsla(342, 74%, 64%, 1)",
+      };
+    };
+
+    const drawParticle = (p, pal) => {
+      const pulse = 0.3 + 0.42 * (0.5 + 0.5 * Math.sin(p.phase));
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
-      ctx.globalAlpha = p.alpha;
-      ctx.fillStyle = document.documentElement.classList.contains("dark") ? "#f9a8d4" : "#fbcfe8";
-      ctx.strokeStyle = "#f472b6";
-      ctx.lineWidth = 0.7;
-      ctx.beginPath();
-      ctx.moveTo(0, -p.r);
-      ctx.bezierCurveTo(p.r * 0.95, -p.r * 0.9, p.r * 1.1, p.r * 0.45, 0, p.r);
-      ctx.bezierCurveTo(-p.r * 1.1, p.r * 0.45, -p.r * 0.95, -p.r * 0.9, 0, -p.r);
-      ctx.fill();
-      ctx.stroke();
+      ctx.globalAlpha = p.kind === "suit" ? pulse * 0.52 : pulse * 0.78;
+      if (p.kind === "star") {
+        ctx.fillStyle = p.isGold ? pal.gold : pal.primary;
+        drawFourStar(p.r);
+      } else if (p.kind === "suit") {
+        ctx.fillStyle = p.suit === "♥" || p.suit === "♦" ? pal.rose : pal.primary;
+        ctx.font = `${Math.round(p.r)}px serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(p.suit, 0, 0);
+      } else {
+        ctx.fillStyle = p.isGold ? pal.gold : pal.primary;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     };
 
     const tick = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      for (const p of petals) {
-        p.sway += 0.018;
-        p.x += p.vx + Math.sin(p.sway) * 0.45;
+      const pal = getPalette();
+      for (const p of particles) {
+        p.phase += p.twinkle;
+        p.x += p.vx + Math.sin(p.phase * 0.7) * 0.25;
         p.y += p.vy;
         p.rot += p.vrot;
-        if (p.y > canvas.height + 20 || p.x > canvas.width + 30 || p.x < -30) {
-          Object.assign(p, makePetal(false));
+        if (p.y < -24 || p.x < -30 || p.x > canvas.width + 30) {
+          Object.assign(p, makeParticle(false));
         }
-        drawPetal(p);
+        drawParticle(p, pal);
       }
       rafId = requestAnimationFrame(tick);
     };
 
-    const syncSakura = () => {
-      sakuraBtns.forEach((b) => b.classList.toggle("active", enabled));
+    const syncFx = () => {
+      fxBtns.forEach((b) => b.classList.toggle("active", enabled));
       if (enabled) {
         canvas.style.display = "block";
-        if (!petals.length) {
-          const count = window.innerWidth < 768 ? 10 : 18;
-          petals = Array.from({ length: count }, () => makePetal(true));
+        if (!particles.length) {
+          const count = window.innerWidth < 768 ? 14 : 24;
+          particles = Array.from({ length: count }, () => makeParticle(true));
         }
         if (!rafId) tick();
       } else {
@@ -511,14 +567,14 @@
       }
     };
 
-    sakuraBtns.forEach((b) => {
+    fxBtns.forEach((b) => {
       b.onclick = () => {
         enabled = !enabled;
-        localStorage.setItem("alice_sakura", enabled ? "1" : "0");
-        syncSakura();
+        localStorage.setItem("alice_fx", enabled ? "1" : "0");
+        syncFx();
       };
     });
-    syncSakura();
+    syncFx();
   }
 
   initThemeControls();
@@ -526,5 +582,5 @@
   initSearch();
   bindPageInteractions();
   initMusicPlayer();
-  initSakuraAndRail();
+  initWonderlandAndRail();
 })();

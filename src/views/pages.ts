@@ -229,6 +229,8 @@ export function renderPostDetailPage(opts: {
 
     <div class="prose">${html}</div>
 
+    <div class="alice-divider" aria-hidden="true">♠ ♥ 🍵 ♦ ♣</div>
+
     <div class="article-actions">
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button id="btn-like" type="button" class="btn" data-slug="${escapeHtml(post.slug)}">❤️ 喜欢 <span class="like-count">${post.likes || 0}</span></button>

@@ -363,10 +363,27 @@ body.zen-mode .container {
 body.zen-mode .sidebar { display: none; }
 body.zen-mode .article-card { padding: 36px 44px; }
 
-/* 飘落樱花画布 */
-#sakura-canvas {
+/* 仙境茶会星芒画布（替代樱花，100% 专属爱丽丝风格） */
+#wonderland-canvas {
   position: fixed; inset: 0; width: 100vw; height: 100vh;
   pointer-events: none; z-index: 60;
+}
+
+/* 爱丽丝茶会精致扑克花色分割装饰 */
+.alice-divider {
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  margin: 14px 0 6px; font-size: .78rem; letter-spacing: .35em;
+  color: color-mix(in oklch, var(--primary) 55%, var(--text-muted));
+  opacity: .75; user-select: none;
+}
+.alice-divider::before, .alice-divider::after {
+  content: ""; flex: 1; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border), transparent);
+}
+
+/* 卡片悬浮时的茶会柔光描边 */
+.card:hover {
+  border-color: color-mix(in oklch, var(--primary) 26%, var(--border));
 }
 
 /* 右侧悬浮快捷圆钮条（回到顶部 / 沉浸阅读 / 跳评论 / 樱花开关） */

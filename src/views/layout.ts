@@ -71,6 +71,8 @@ export function renderLayout(opts: LayoutOptions): string {
   const clientCfg = JSON.stringify({
     themeHue: s.theme_hue,
     subtitles: opts.heroSubtitle ? [opts.heroSubtitle] : s.home_subtitles,
+    desktopBanners: s.desktop_banners,
+    mobileBanners: s.mobile_banners,
     musicEnabled: s.music_enabled,
     metingApi: s.music_meting_api,
     musicPlaylistId: s.music_playlist_id,
@@ -110,7 +112,7 @@ export function renderLayout(opts: LayoutOptions): string {
   <link rel="canonical" href="${escapeHtml(canonical)}" />
   <link rel="icon" href="/assets/iconwiki.gif" />
   <link rel="alternate" type="application/rss+xml" title="${escapeHtml(s.site_title)} RSS" href="/rss.xml" />
-  <link rel="stylesheet" href="/assets/app.css?v=3" />
+  <link rel="stylesheet" href="/assets/app.css?v=4" />
   ${s.custom_css ? `<style id="alice-custom-css">${s.custom_css}</style>` : ""}
   ${s.custom_head_html || ""}
   <script>
@@ -140,9 +142,9 @@ export function renderLayout(opts: LayoutOptions): string {
       </nav>
       <div class="nav-actions">
         <button id="btn-search" class="icon-btn" type="button" title="搜索 (Ctrl+K)">🔍</button>
-        <button id="btn-sakura" class="icon-btn" type="button" title="樱花花瓣特效开关">🌸</button>
+        <button id="btn-fx" class="icon-btn" type="button" title="仙境茶会星芒特效开关">✨</button>
         <button id="btn-zen" class="icon-btn" type="button" title="沉浸单栏阅读切换">📖</button>
-        <button id="btn-hue" class="icon-btn" type="button" title="调整主题色">🎨</button>
+        <button id="btn-hue" class="icon-btn" type="button" title="爱丽丝主题调色板">🎨</button>
         <button id="btn-dark" class="icon-btn" type="button" title="切换暗黑模式">🌓</button>
         <a class="icon-btn" href="/rss.xml" title="RSS 订阅">📡</a>
         <a class="icon-btn" href="/admin" title="茶会后台管理">⚙️</a>
@@ -152,14 +154,14 @@ export function renderLayout(opts: LayoutOptions): string {
   </header>
 
   <div id="hue-popover" class="hue-popover">
-    <label><span>主题色相</span><span id="hue-val">${s.theme_hue}°</span></label>
+    <label><span>爱丽丝茶会色相</span><span id="hue-val">${s.theme_hue}°</span></label>
     <input id="hue-slider" class="hue-slider" type="range" min="0" max="360" value="${s.theme_hue}" />
     <div class="hue-presets">
-      <button type="button" class="hue-dot" data-hue="265" style="background:oklch(0.65 0.17 265)" title="爱丽丝紫"></button>
-      <button type="button" class="hue-dot" data-hue="340" style="background:oklch(0.65 0.17 340)" title="樱花粉"></button>
-      <button type="button" class="hue-dot" data-hue="220" style="background:oklch(0.65 0.17 220)" title="晴空蓝"></button>
-      <button type="button" class="hue-dot" data-hue="160" style="background:oklch(0.65 0.17 160)" title="薄荷绿"></button>
-      <button type="button" class="hue-dot" data-hue="35" style="background:oklch(0.65 0.17 35)" title="红茶暖橙"></button>
+      <button type="button" class="hue-dot" data-hue="265" style="background:oklch(0.65 0.17 265)" title="爱丽丝梦境紫"></button>
+      <button type="button" class="hue-dot" data-hue="345" style="background:oklch(0.64 0.18 345)" title="红心皇后玫瑰"></button>
+      <button type="button" class="hue-dot" data-hue="232" style="background:oklch(0.63 0.17 232)" title="柴郡猫星夜蓝"></button>
+      <button type="button" class="hue-dot" data-hue="42" style="background:oklch(0.68 0.16 42)" title="大吉岭红茶金"></button>
+      <button type="button" class="hue-dot" data-hue="318" style="background:oklch(0.66 0.18 318)" title="光美莓果粉"></button>
     </div>
   </div>
 
@@ -238,19 +240,19 @@ export function renderLayout(opts: LayoutOptions): string {
 
   <div id="lightbox" class="lightbox" title="点击关闭"><img id="lightbox-img" src="" alt="preview" /></div>
 
-  <canvas id="sakura-canvas" aria-hidden="true"></canvas>
+  <canvas id="wonderland-canvas" aria-hidden="true"></canvas>
 
   <div class="float-rail" aria-label="快捷工具">
     <button id="rail-top" class="float-rail-btn" type="button" title="回到顶部">↑</button>
     <button id="rail-zen" class="float-rail-btn" type="button" title="切换沉浸阅读">📖</button>
-    <button id="rail-sakura" class="float-rail-btn" type="button" title="樱花开关">🌸</button>
+    <button id="rail-fx" class="float-rail-btn" type="button" title="仙境茶会星芒开关">✨</button>
     <button id="rail-comments" class="float-rail-btn" type="button" title="直达评论区">💬</button>
   </div>
 
   ${musicHtml}
 
   <script>window.__ALICE_CFG__=${clientCfg};</script>
-  <script src="/assets/app.js?v=3"></script>
+  <script src="/assets/app.js?v=4"></script>
 </body>
 </html>`;
 }

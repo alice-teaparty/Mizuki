@@ -59,6 +59,16 @@ apiRoutes.post("/public/posts/:slug/comments", async (c) => {
     return c.json({ error: "昵称和留言内容不能为空" }, 400);
   }
 
+  // 60 秒内防止访客手抖重复提交同一条评论
+  const dup = await c.env.DB.prepare(
+    "SELECT id FROM comments WHERE post_id = ? AND author_name = ? AND content = ? AND created_at >= datetime('now', '-60 seconds') LIMIT 1"
+  )
+    .bind(post.id, authorName, content)
+    .first<{ id: number }>();
+  if (dup) {
+    return c.json({ ok: true, id: dup.id, duplicate: true }, 200);
+  }
+
   const res = await c.env.DB.prepare(
     "INSERT INTO comments (post_id, parent_id, author_name, author_email, is_admin, content, status, replied_by_alice) VALUES (?, ?, ?, ?, 0, ?, 'approved', 0)"
   )
@@ -141,7 +151,11 @@ apiRoutes.post("/v1/posts", async (c) => {
     return c.json({ error: "title 和 content 不能为空" }, 400);
   }
 
-  const publishedAt = String(body.published_at || new Date().toISOString().slice(0, 19).replace("T", " "));
+  const beijingNow = new Date(Date.now() + 8 * 3600 * 1000)
+    .toISOString()
+    .slice(0, 19)
+    .replace("T", " ");
+  const publishedAt = String(body.published_at || beijingNow);
   let slug = String(body.slug || "").trim() || generateSlug(title, publishedAt);
 
   // 确保 slug 唯一
