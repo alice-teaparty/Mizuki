@@ -110,7 +110,7 @@ export function renderLayout(opts: LayoutOptions): string {
   <link rel="canonical" href="${escapeHtml(canonical)}" />
   <link rel="icon" href="/assets/iconwiki.gif" />
   <link rel="alternate" type="application/rss+xml" title="${escapeHtml(s.site_title)} RSS" href="/rss.xml" />
-  <link rel="stylesheet" href="/assets/app.css?v=2" />
+  <link rel="stylesheet" href="/assets/app.css?v=3" />
   ${s.custom_css ? `<style id="alice-custom-css">${s.custom_css}</style>` : ""}
   ${s.custom_head_html || ""}
   <script>
@@ -140,6 +140,8 @@ export function renderLayout(opts: LayoutOptions): string {
       </nav>
       <div class="nav-actions">
         <button id="btn-search" class="icon-btn" type="button" title="搜索 (Ctrl+K)">🔍</button>
+        <button id="btn-sakura" class="icon-btn" type="button" title="樱花花瓣特效开关">🌸</button>
+        <button id="btn-zen" class="icon-btn" type="button" title="沉浸单栏阅读切换">📖</button>
         <button id="btn-hue" class="icon-btn" type="button" title="调整主题色">🎨</button>
         <button id="btn-dark" class="icon-btn" type="button" title="切换暗黑模式">🌓</button>
         <a class="icon-btn" href="/rss.xml" title="RSS 订阅">📡</a>
@@ -236,10 +238,19 @@ export function renderLayout(opts: LayoutOptions): string {
 
   <div id="lightbox" class="lightbox" title="点击关闭"><img id="lightbox-img" src="" alt="preview" /></div>
 
+  <canvas id="sakura-canvas" aria-hidden="true"></canvas>
+
+  <div class="float-rail" aria-label="快捷工具">
+    <button id="rail-top" class="float-rail-btn" type="button" title="回到顶部">↑</button>
+    <button id="rail-zen" class="float-rail-btn" type="button" title="切换沉浸阅读">📖</button>
+    <button id="rail-sakura" class="float-rail-btn" type="button" title="樱花开关">🌸</button>
+    <button id="rail-comments" class="float-rail-btn" type="button" title="直达评论区">💬</button>
+  </div>
+
   ${musicHtml}
 
   <script>window.__ALICE_CFG__=${clientCfg};</script>
-  <script src="/assets/app.js?v=2"></script>
+  <script src="/assets/app.js?v=3"></script>
 </body>
 </html>`;
 }

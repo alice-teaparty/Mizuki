@@ -413,9 +413,118 @@
     })();
   }
 
+  // 8. 轻盈飘落樱花特效 + 沉浸单栏阅读 + 右侧悬浮快捷条
+  function initSakuraAndRail() {
+    const canvas = document.getElementById("sakura-canvas");
+    const sakuraBtns = [document.getElementById("btn-sakura"), document.getElementById("rail-sakura")].filter(Boolean);
+    const zenBtns = [document.getElementById("btn-zen"), document.getElementById("rail-zen")].filter(Boolean);
+    const topBtn = document.getElementById("rail-top");
+    const cmtBtn = document.getElementById("rail-comments");
+
+    // 沉浸单栏阅读切换
+    const applyZen = (on) => {
+      document.body.classList.toggle("zen-mode", on);
+      zenBtns.forEach((b) => b.classList.toggle("active", on));
+      localStorage.setItem("alice_zen", on ? "1" : "0");
+    };
+    if (localStorage.getItem("alice_zen") === "1") applyZen(true);
+    zenBtns.forEach((b) => (b.onclick = () => applyZen(!document.body.classList.contains("zen-mode"))));
+    if (topBtn) topBtn.onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
+    if (cmtBtn) {
+      cmtBtn.onclick = () => {
+        const el = document.getElementById("comments");
+        if (el) el.scrollIntoView({ behavior: "smooth" });
+        else window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+      };
+    }
+
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    let rafId = null;
+    let enabled = localStorage.getItem("alice_sakura") !== "0";
+    let petals = [];
+
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    const makePetal = (randomY = false) => ({
+      x: Math.random() * canvas.width,
+      y: randomY ? Math.random() * canvas.height : -16,
+      r: 5 + Math.random() * 5,
+      vx: -0.35 + Math.random() * 0.9,
+      vy: 0.65 + Math.random() * 0.85,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.03,
+      sway: Math.random() * Math.PI * 2,
+      alpha: 0.55 + Math.random() * 0.32,
+    });
+
+    const drawPetal = (p) => {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.globalAlpha = p.alpha;
+      ctx.fillStyle = document.documentElement.classList.contains("dark") ? "#f9a8d4" : "#fbcfe8";
+      ctx.strokeStyle = "#f472b6";
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(0, -p.r);
+      ctx.bezierCurveTo(p.r * 0.95, -p.r * 0.9, p.r * 1.1, p.r * 0.45, 0, p.r);
+      ctx.bezierCurveTo(-p.r * 1.1, p.r * 0.45, -p.r * 0.95, -p.r * 0.9, 0, -p.r);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    const tick = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const p of petals) {
+        p.sway += 0.018;
+        p.x += p.vx + Math.sin(p.sway) * 0.45;
+        p.y += p.vy;
+        p.rot += p.vrot;
+        if (p.y > canvas.height + 20 || p.x > canvas.width + 30 || p.x < -30) {
+          Object.assign(p, makePetal(false));
+        }
+        drawPetal(p);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const syncSakura = () => {
+      sakuraBtns.forEach((b) => b.classList.toggle("active", enabled));
+      if (enabled) {
+        canvas.style.display = "block";
+        if (!petals.length) {
+          const count = window.innerWidth < 768 ? 10 : 18;
+          petals = Array.from({ length: count }, () => makePetal(true));
+        }
+        if (!rafId) tick();
+      } else {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        canvas.style.display = "none";
+      }
+    };
+
+    sakuraBtns.forEach((b) => {
+      b.onclick = () => {
+        enabled = !enabled;
+        localStorage.setItem("alice_sakura", enabled ? "1" : "0");
+        syncSakura();
+      };
+    });
+    syncSakura();
+  }
+
   initThemeControls();
   initHero();
   initSearch();
   bindPageInteractions();
   initMusicPlayer();
+  initSakuraAndRail();
 })();
