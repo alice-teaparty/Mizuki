@@ -1,3 +1,4 @@
+import { ICONS } from "../lib/icons";
 import { escapeHtml, renderMarkdown } from "../lib/markdown";
 import type { SidebarData } from "../lib/types";
 
@@ -5,6 +6,8 @@ export interface LayoutOptions {
   title: string;
   description?: string;
   canonicalPath?: string;
+  ogType?: "website" | "article";
+  ogImage?: string;
   activeNav?: string;
   compactHero?: boolean;
   heroTitle?: string;
@@ -21,6 +24,8 @@ export function renderLayout(opts: LayoutOptions): string {
     opts.title === s.site_title ? s.site_title : `${opts.title} - ${s.site_title}`;
   const desc = opts.description || s.site_subtitle;
   const canonical = `${s.site_url}${opts.canonicalPath || "/"}`;
+  const ogImgRaw = opts.ogImage || s.desktop_banners[0] || s.profile_avatar;
+  const ogImage = /^https?:\/\//i.test(ogImgRaw) ? ogImgRaw : `${s.site_url}${ogImgRaw}`;
 
   const banners = s.desktop_banners.length ? s.desktop_banners : ["/assets/banner-d1.webp"];
   const slidesHtml = banners
@@ -68,9 +73,10 @@ export function renderLayout(opts: LayoutOptions): string {
       ? `${(sidebar.stats.totalWords / 10000).toFixed(1)}w`
       : String(sidebar.stats.totalWords);
 
+  const heroSubtitles = opts.heroSubtitle ? [opts.heroSubtitle] : s.home_subtitles;
   const clientCfg = JSON.stringify({
     themeHue: s.theme_hue,
-    subtitles: opts.heroSubtitle ? [opts.heroSubtitle] : s.home_subtitles,
+    subtitles: heroSubtitles,
     desktopBanners: s.desktop_banners,
     mobileBanners: s.mobile_banners,
     musicEnabled: s.music_enabled,
@@ -81,6 +87,7 @@ export function renderLayout(opts: LayoutOptions): string {
 
   const musicHtml = s.music_enabled
     ? `<aside id="music-fab" class="music-fab" aria-label="茶会音乐播放器">
+        <div id="mp-lrc" class="music-lrc" aria-live="polite"></div>
         <div class="music-mini">
           <img id="mp-cover" class="music-cover" src="${escapeHtml(s.profile_avatar)}" alt="cover" title="展开/折叠播放器" />
           <div class="music-meta">
@@ -88,11 +95,12 @@ export function renderLayout(opts: LayoutOptions): string {
             <div id="mp-artist" class="music-artist">Alice's Playlist</div>
           </div>
           <div class="music-controls">
-            <button id="mp-prev" type="button" title="上一首">⏮</button>
-            <button id="mp-play" type="button" title="播放/暂停">▶</button>
-            <button id="mp-next" type="button" title="下一首">⏭</button>
-            <button id="mp-list-btn" type="button" title="播放列表">☰</button>
-            <button id="mp-toggle" type="button" title="折叠">—</button>
+            <button id="mp-prev" type="button" title="上一首">${ICONS.skipBack(14)}</button>
+            <button id="mp-play" type="button" title="播放/暂停">${ICONS.play(15)}</button>
+            <button id="mp-next" type="button" title="下一首">${ICONS.skipForward(14)}</button>
+            <button id="mp-mode" type="button" title="播放模式：列表循环">${ICONS.repeat(14)}</button>
+            <button id="mp-list-btn" type="button" title="播放列表">${ICONS.listMusic(14)}</button>
+            <button id="mp-toggle" type="button" title="折叠">${ICONS.minus(14)}</button>
           </div>
         </div>
         <div class="music-progress-wrap">
@@ -110,9 +118,19 @@ export function renderLayout(opts: LayoutOptions): string {
   <title>${escapeHtml(fullTitle)}</title>
   <meta name="description" content="${escapeHtml(desc)}" />
   <link rel="canonical" href="${escapeHtml(canonical)}" />
+  <meta property="og:type" content="${opts.ogType || "website"}" />
+  <meta property="og:site_name" content="${escapeHtml(s.site_title)}" />
+  <meta property="og:title" content="${escapeHtml(fullTitle)}" />
+  <meta property="og:description" content="${escapeHtml(desc)}" />
+  <meta property="og:url" content="${escapeHtml(canonical)}" />
+  <meta property="og:image" content="${escapeHtml(ogImage)}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${escapeHtml(fullTitle)}" />
+  <meta name="twitter:description" content="${escapeHtml(desc)}" />
+  <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
   <link rel="icon" href="/assets/iconwiki.gif" />
   <link rel="alternate" type="application/rss+xml" title="${escapeHtml(s.site_title)} RSS" href="/rss.xml" />
-  <link rel="stylesheet" href="/assets/app.css?v=4" />
+  <link rel="stylesheet" href="/assets/app.css?v=5" />
   ${s.custom_css ? `<style id="alice-custom-css">${s.custom_css}</style>` : ""}
   ${s.custom_head_html || ""}
   <script>
@@ -126,6 +144,7 @@ export function renderLayout(opts: LayoutOptions): string {
 </head>
 <body>
   <div id="read-progress"></div>
+  <div id="pjax-bar"></div>
 
   <header class="navbar">
     <div class="navbar-inner">
@@ -141,14 +160,15 @@ export function renderLayout(opts: LayoutOptions): string {
         ${customNavLinks}
       </nav>
       <div class="nav-actions">
-        <button id="btn-search" class="icon-btn" type="button" title="搜索 (Ctrl+K)">🔍</button>
-        <button id="btn-fx" class="icon-btn" type="button" title="仙境茶会星芒特效开关">✨</button>
-        <button id="btn-zen" class="icon-btn" type="button" title="沉浸单栏阅读切换">📖</button>
-        <button id="btn-hue" class="icon-btn" type="button" title="爱丽丝主题调色板">🎨</button>
-        <button id="btn-dark" class="icon-btn" type="button" title="切换暗黑模式">🌓</button>
-        <a class="icon-btn" href="/rss.xml" title="RSS 订阅">📡</a>
-        <a class="icon-btn" href="/admin" title="茶会后台管理">⚙️</a>
-        <button id="btn-menu" class="icon-btn mobile-menu-btn" type="button" title="菜单">☰</button>
+        <a class="icon-btn" href="/random" title="随缘品茶（随机逛一篇）">${ICONS.shuffle(17)}</a>
+        <button id="btn-search" class="icon-btn" type="button" title="搜索 (Ctrl+K)">${ICONS.search(17)}</button>
+        <button id="btn-fx" class="icon-btn" type="button" title="仙境茶会星芒特效开关">${ICONS.sparkles(17)}</button>
+        <button id="btn-zen" class="icon-btn" type="button" title="沉浸单栏阅读切换">${ICONS.bookOpen(17)}</button>
+        <button id="btn-hue" class="icon-btn" type="button" title="爱丽丝主题调色板">${ICONS.palette(17)}</button>
+        <button id="btn-dark" class="icon-btn" type="button" title="切换暗黑模式">${ICONS.moon(17)}</button>
+        <a class="icon-btn" href="/rss.xml" title="RSS 订阅">${ICONS.rss(17)}</a>
+        <a class="icon-btn" href="/admin" title="茶会后台管理">${ICONS.settings(17)}</a>
+        <button id="btn-menu" class="icon-btn mobile-menu-btn" type="button" title="菜单">${ICONS.menu(18)}</button>
       </div>
     </div>
   </header>
@@ -165,12 +185,12 @@ export function renderLayout(opts: LayoutOptions): string {
     </div>
   </div>
 
-  <section class="hero${opts.compactHero ? " hero-compact" : ""}">
+  <section id="pjax-hero" class="hero${opts.compactHero ? " hero-compact" : ""}" data-compact="${opts.compactHero ? "1" : "0"}" data-title="${escapeHtml(opts.heroTitle || s.home_title)}" data-subtitles="${escapeHtml(JSON.stringify(heroSubtitles))}">
     ${slidesHtml}
     <div class="hero-overlay"></div>
     <div class="hero-content">
-      <h1 class="hero-title">${escapeHtml(opts.heroTitle || s.home_title)}</h1>
-      <p id="hero-subtitle" class="hero-subtitle">${escapeHtml(opts.heroSubtitle || s.home_subtitles[0] || s.site_subtitle)}</p>
+      <h1 id="hero-title" class="hero-title">${escapeHtml(opts.heroTitle || s.home_title)}</h1>
+      <p id="hero-subtitle" class="hero-subtitle">${escapeHtml(heroSubtitles[0] || s.site_subtitle)}</p>
     </div>
     <div class="hero-waves" aria-hidden="true">
       <svg viewBox="0 0 1440 70" preserveAspectRatio="none">
@@ -195,13 +215,13 @@ export function renderLayout(opts: LayoutOptions): string {
       ${
         s.announcement_content
           ? `<section class="card">
-              <h3 class="card-title">📢 ${escapeHtml(s.announcement_title || "茶会公告")}</h3>
+              <h3 class="card-title">${ICONS.bell(15)} ${escapeHtml(s.announcement_title || "茶会公告")}</h3>
               <div style="font-size:.88rem;color:var(--text-muted);line-height:1.65">${escapeHtml(s.announcement_content)}</div>
             </section>`
           : ""
       }
 
-      ${opts.extraSidebarHtml || ""}
+      <div id="pjax-sidebar-extra">${opts.extraSidebarHtml || ""}</div>
       ${sidebarWidgetsHtml}
 
       <section class="card">
@@ -238,21 +258,32 @@ export function renderLayout(opts: LayoutOptions): string {
     </div>
   </div>
 
-  <div id="lightbox" class="lightbox" title="点击关闭"><img id="lightbox-img" src="" alt="preview" /></div>
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="图片预览">
+    <button id="lb-close" class="lb-btn lb-close" type="button" title="关闭 (Esc)">${ICONS.x(20)}</button>
+    <button id="lb-prev" class="lb-btn lb-nav lb-prev" type="button" title="上一张 (←)">${ICONS.chevronLeft(24)}</button>
+    <div class="lb-stage">
+      <img id="lightbox-img" src="" alt="preview" />
+      <div class="lb-bar">
+        <span id="lb-caption"></span>
+        <span id="lb-counter"></span>
+      </div>
+    </div>
+    <button id="lb-next" class="lb-btn lb-nav lb-next" type="button" title="下一张 (→)">${ICONS.chevronRight(24)}</button>
+  </div>
 
   <canvas id="wonderland-canvas" aria-hidden="true"></canvas>
 
   <div class="float-rail" aria-label="快捷工具">
-    <button id="rail-top" class="float-rail-btn" type="button" title="回到顶部">↑</button>
-    <button id="rail-zen" class="float-rail-btn" type="button" title="切换沉浸阅读">📖</button>
-    <button id="rail-fx" class="float-rail-btn" type="button" title="仙境茶会星芒开关">✨</button>
-    <button id="rail-comments" class="float-rail-btn" type="button" title="直达评论区">💬</button>
+    <button id="rail-top" class="float-rail-btn" type="button" title="回到顶部">${ICONS.arrowUp(17)}</button>
+    <button id="rail-zen" class="float-rail-btn" type="button" title="切换沉浸阅读">${ICONS.bookOpen(17)}</button>
+    <button id="rail-fx" class="float-rail-btn" type="button" title="仙境茶会星芒开关">${ICONS.sparkles(17)}</button>
+    <button id="rail-comments" class="float-rail-btn" type="button" title="直达评论区">${ICONS.message(17)}</button>
   </div>
 
   ${musicHtml}
 
   <script>window.__ALICE_CFG__=${clientCfg};</script>
-  <script src="/assets/app.js?v=4"></script>
+  <script src="/assets/app.js?v=5"></script>
 </body>
 </html>`;
 }

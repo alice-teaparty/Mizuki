@@ -54,6 +54,15 @@ async function renderHomeOrPage(c: any, page: number) {
 publicRoutes.get("/", (c) => renderHomeOrPage(c, 1));
 publicRoutes.get("/page/:n", (c) => renderHomeOrPage(c, Math.max(1, Number(c.req.param("n")) || 1)));
 
+// 🎲 随缘品茶：随机逛一篇历史文章
+publicRoutes.get("/random", async (c) => {
+  const row = await c.env.DB.prepare(
+    "SELECT slug FROM posts WHERE draft = 0 ORDER BY RANDOM() LIMIT 1"
+  ).first<{ slug: string }>();
+  if (!row) return c.redirect("/", 302);
+  return c.redirect(`/posts/${encodeURIComponent(row.slug)}`, 302);
+});
+
 publicRoutes.get("/category/:cat", async (c) => {
   const category = decodeURIComponent(c.req.param("cat"));
   const page = Math.max(1, Number(c.req.query("page")) || 1);
@@ -154,6 +163,8 @@ publicRoutes.get("/posts/:slug", async (c) => {
       title: post.title,
       description: post.description,
       canonicalPath: `/posts/${encodeURIComponent(post.slug)}`,
+      ogType: "article",
+      ogImage: post.cover_image || undefined,
       compactHero: true,
       heroTitle: post.title,
       heroSubtitle: `${post.published_at.slice(0, 10)} · ${post.category}`,
@@ -272,7 +283,7 @@ publicRoutes.get("/rss.xml", async (c) => {
       <title>${escapeHtml(p.title)}</title>
       <link>${escapeHtml(`${s.site_url}/posts/${encodeURIComponent(p.slug)}`)}</link>
       <guid>${escapeHtml(`${s.site_url}/posts/${encodeURIComponent(p.slug)}`)}</guid>
-      <pubDate>${new Date(p.published_at.replace(" ", "T") + "Z").toUTCString()}</pubDate>
+      <pubDate>${new Date(p.published_at.replace(" ", "T") + "+08:00").toUTCString()}</pubDate>
       <category>${escapeHtml(p.category)}</category>
       <description>${escapeHtml(p.description)}</description>
     </item>`
