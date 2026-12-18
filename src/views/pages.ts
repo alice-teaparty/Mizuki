@@ -22,6 +22,15 @@ function avatarHue(name: string): number {
   return h;
 }
 
+function extractFallbackCover(p: Post): string {
+  if (p.cover_image && p.cover_image.trim()) return p.cover_image.trim();
+  const content = p.content || "";
+  const m = content.match(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/);
+  if (m && m[1] && !m[1].includes("#meme")) return m[1];
+  const idx = (Math.abs(Number(p.id) || 0) % 4) + 1;
+  return `/assets/banner-d${idx}.webp`;
+}
+
 export function renderPostListPage(opts: {
   posts: Post[];
   page: number;
@@ -46,28 +55,50 @@ export function renderPostListPage(opts: {
     .join("");
 
   const filterBar = `<div class="card filter-bar">
-    <a class="filter-pill${!opts.activeCategory && !opts.activeTag ? " active" : ""}" href="/">全部 (${opts.categories.reduce((a, b) => a + b.count, 0)})</a>
-    ${opts.categories
-      .map(
-        (c) =>
-          `<a class="filter-pill${opts.activeCategory === c.name ? " active" : ""}" href="/category/${encodeURIComponent(c.name)}">${escapeHtml(c.name)} (${c.count})</a>`
-      )
-      .join("")}
-    ${opts.activeTag ? `<span class="filter-pill active">标签: #${escapeHtml(opts.activeTag)}</span>` : ""}
-    <a class="filter-pill filter-pill-random" href="/random" title="从全部茶会日记中随机抽一篇">${ICONS.shuffle(13)} 随缘品茶</a>
+    <div class="filter-pills-group">
+      <a class="filter-pill${!opts.activeCategory && !opts.activeTag ? " active" : ""}" href="/">全部 (${opts.categories.reduce((a, b) => a + b.count, 0)})</a>
+      ${opts.categories
+        .map(
+          (c) =>
+            `<a class="filter-pill${opts.activeCategory === c.name ? " active" : ""}" href="/category/${encodeURIComponent(c.name)}">${escapeHtml(c.name)} (${c.count})</a>`
+        )
+        .join("")}
+      ${opts.activeTag ? `<span class="filter-pill active">标签: #${escapeHtml(opts.activeTag)}</span>` : ""}
+      <a class="filter-pill filter-pill-random" href="/random" title="从全部茶会日记中随机抽一篇">${ICONS.shuffle(13)} 随缘品茶</a>
+    </div>
+    <div class="view-switcher" role="group" aria-label="文章展示方式">
+      <button type="button" class="view-btn active" data-view="grid" title="卡片网格视图">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>卡片</span>
+      </button>
+      <button type="button" class="view-btn" data-view="list" title="经典列表视图">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        <span>列表</span>
+      </button>
+    </div>
   </div>`;
 
   const cards = opts.posts.length
-    ? opts.posts
+    ? `<div id="post-list-wrap" class="post-list-wrap view-grid">${opts.posts
         .map((p) => {
           const tags = parseTags(p.tags).slice(0, 4);
-          const hasCover = Boolean(p.cover_image);
-          return `<article class="card post-card${hasCover ? "" : " no-cover"}">
+          const rawCover = (p.cover_image || "").trim();
+          const cardCover = extractFallbackCover(p);
+          const hasExplicitCover = Boolean(rawCover);
+          const postUrl = `/posts/${encodeURIComponent(p.slug)}`;
+          return `<article class="card post-card${hasExplicitCover ? "" : " no-explicit-cover"}">
+            <a class="post-card-cover" href="${postUrl}">
+              <img src="${escapeHtml(cardCover)}" alt="${escapeHtml(p.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/banner-d1.webp'" />
+              <img class="post-card-avatar" src="/assets/avatar.webp" alt="爱丽丝" loading="lazy" />
+              ${p.pinned ? '<span class="post-cover-pin">置顶</span>' : ""}
+              ${p.mood ? `<span class="post-cover-mood">${escapeHtml(p.mood)}</span>` : ""}
+            </a>
             <div class="post-card-body">
-              <div>
+              <div class="post-card-top">
+                <a class="post-card-cat" href="/category/${encodeURIComponent(p.category)}">${escapeHtml(p.category)}</a>
                 <h2 class="post-card-title">
                   ${p.pinned ? '<span class="pin-badge">置顶</span>' : ""}
-                  <a href="/posts/${encodeURIComponent(p.slug)}">${escapeHtml(p.title)}</a>
+                  <a href="${postUrl}">${escapeHtml(p.title)}</a>
                   ${p.mood ? `<span class="mood-badge">${escapeHtml(p.mood)}</span>` : ""}
                 </h2>
                 <div class="post-meta">
@@ -78,25 +109,23 @@ export function renderPostListPage(opts: {
                 </div>
                 ${p.description ? `<p class="post-desc">${escapeHtml(p.description)}</p>` : ""}
               </div>
-              ${
-                tags.length
-                  ? `<div class="tag-cloud">${tags
-                      .map(
-                        (t) =>
-                          `<a class="tag-chip" href="/tag/${encodeURIComponent(t)}">#${escapeHtml(t)}</a>`
-                      )
-                      .join("")}</div>`
-                  : ""
-              }
+              <div class="post-card-footer">
+                <span class="grid-meta">${escapeHtml(formatDate(p.published_at))} · ${p.reading_time || 1} min read</span>
+                ${
+                  tags.length
+                    ? `<div class="tag-cloud">${tags
+                        .map(
+                          (t) =>
+                            `<a class="tag-chip" href="/tag/${encodeURIComponent(t)}">#${escapeHtml(t)}</a>`
+                        )
+                        .join("")}</div>`
+                    : ""
+                }
+              </div>
             </div>
-            ${
-              hasCover
-                ? `<a class="post-card-cover" href="/posts/${encodeURIComponent(p.slug)}"><img src="${escapeHtml(p.cover_image)}" alt="${escapeHtml(p.title)}" loading="lazy" decoding="async" onerror="this.closest('.post-card-cover').classList.add('img-broken');this.closest('.post-card').classList.add('no-cover')" /></a>`
-                : ""
-            }
           </article>`;
         })
-        .join("")
+        .join("")}</div>`
     : `<div class="card" style="text-align:center;padding:42px 20px;color:var(--text-muted)">
         <div style="font-size:2rem;margin-bottom:8px">🍵</div>
         <div>这里还没有文章呢，爱丽丝正在泡茶写日记中…</div>

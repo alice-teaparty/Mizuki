@@ -788,3 +788,283 @@ html.dark .hm-l4 { background: oklch(0.76 0.17 var(--hue)); }
   .mobile-menu-btn { display: inline-flex !important; }
 }
 .mobile-menu-btn { display: none; }
+
+/* ==================== 首页彩色渐变故障标题特效 ==================== */
+.hero-no-text .hero-content {
+  display: none !important;
+}
+.hero-title-fx {
+  position: relative;
+  display: inline-block;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: linear-gradient(
+    90deg,
+    #ff7eb3 0%,
+    #ffd166 22%,
+    #7afcff 46%,
+    #b388ff 72%,
+    #ff7eb3 100%
+  );
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.36));
+  animation: aliceTitleFlow 6s linear infinite;
+}
+.hero-title-fx::before,
+.hero-title-fx::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.hero-title-fx.is-glitching::before {
+  opacity: 0.85;
+  color: #7afcff;
+  -webkit-text-fill-color: #7afcff;
+  transform: translate(-2px, -1px);
+  clip-path: inset(12% 0 54% 0);
+  animation: aliceGlitchTop 0.28s steps(2, end) infinite;
+}
+.hero-title-fx.is-glitching::after {
+  opacity: 0.85;
+  color: #ff6ec7;
+  -webkit-text-fill-color: #ff6ec7;
+  transform: translate(2px, 1px);
+  clip-path: inset(58% 0 12% 0);
+  animation: aliceGlitchBottom 0.28s steps(2, end) infinite;
+}
+@keyframes aliceTitleFlow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 240% 50%; }
+}
+@keyframes aliceGlitchTop {
+  0% { transform: translate(-2px, -1px); clip-path: inset(10% 0 60% 0); }
+  50% { transform: translate(3px, 0); clip-path: inset(30% 0 38% 0); }
+  100% { transform: translate(-1px, 1px); clip-path: inset(8% 0 66% 0); }
+}
+@keyframes aliceGlitchBottom {
+  0% { transform: translate(2px, 1px); clip-path: inset(60% 0 10% 0); }
+  50% { transform: translate(-3px, 0); clip-path: inset(44% 0 26% 0); }
+  100% { transform: translate(1px, -1px); clip-path: inset(68% 0 8% 0); }
+}
+
+/* ==================== 筛选栏与视图切换器 ==================== */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.filter-pills-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+}
+.view-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-soft, rgba(127, 127, 127, 0.1));
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.view-btn:hover {
+  color: var(--text);
+}
+.view-btn.active {
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 2px 8px color-mix(in oklch, var(--primary) 35%, transparent);
+}
+
+/* ==================== Atri 风格文章卡片网格视图（默认） ==================== */
+.post-list-wrap.view-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.post-list-wrap.view-grid .post-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1.5px solid color-mix(in oklch, var(--primary) 26%, var(--border));
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.post-list-wrap.view-grid .post-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in oklch, var(--primary) 62%, transparent);
+  box-shadow: 0 12px 28px color-mix(in oklch, var(--primary) 16%, rgba(0, 0, 0, 0.1));
+}
+.post-list-wrap.view-grid .post-card-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 0;
+  margin: 0;
+  flex-shrink: 0;
+}
+.post-list-wrap.view-grid .post-card-cover > img:first-child {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.45s ease;
+}
+.post-list-wrap.view-grid .post-card:hover .post-card-cover > img:first-child {
+  transform: scale(1.06);
+}
+.post-card-avatar {
+  display: none;
+}
+.post-list-wrap.view-grid .post-card-avatar {
+  display: block;
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+.post-cover-pin,
+.post-cover-mood {
+  display: none;
+}
+.post-list-wrap.view-grid .post-cover-pin,
+.post-list-wrap.view-grid .post-cover-mood {
+  display: inline-block;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #fff;
+  background: color-mix(in oklch, var(--primary) 82%, #000);
+  backdrop-filter: blur(6px);
+}
+.post-list-wrap.view-grid .post-card-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1 1 auto;
+  padding: 13px 15px 14px;
+  gap: 10px;
+}
+.post-card-cat {
+  display: none;
+}
+.post-list-wrap.view-grid .post-card-cat {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 5px;
+  text-decoration: none;
+}
+.post-list-wrap.view-grid .post-card-title {
+  font-size: 0.98rem;
+  line-height: 1.45;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.post-list-wrap.view-grid .post-card-title .pin-badge,
+.post-list-wrap.view-grid .post-card-title .mood-badge,
+.post-list-wrap.view-grid .post-meta,
+.post-list-wrap.view-grid .post-desc,
+.post-list-wrap.view-grid .tag-cloud {
+  display: none;
+}
+.grid-meta {
+  display: none;
+}
+.post-list-wrap.view-grid .grid-meta {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+/* ==================== 经典列表视图 ==================== */
+.post-list-wrap.view-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.post-list-wrap.view-list .post-card {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: stretch;
+  gap: 16px;
+}
+.post-list-wrap.view-list .post-card.no-explicit-cover .post-card-cover {
+  display: none;
+}
+.post-list-wrap.view-list .post-card-cover {
+  width: 220px;
+  min-width: 220px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.post-list-wrap.view-list .post-card-cover > img:first-child {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.post-list-wrap.view-list .post-card-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (max-width: 1024px) {
+  .post-list-wrap.view-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .post-list-wrap.view-grid {
+    grid-template-columns: 1fr;
+  }
+  .post-list-wrap.view-list .post-card {
+    flex-direction: column;
+  }
+  .post-list-wrap.view-list .post-card-cover {
+    width: 100%;
+    height: 180px;
+  }
+}

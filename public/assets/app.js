@@ -863,3 +863,116 @@
   initMusicPlayer();
   initWonderlandAndRail();
 })();
+
+/* ==================== 视图切换（默认卡片网格 / 经典列表）& 首页乱码故障标题 ==================== */
+(function () {
+  var VIEW_KEY = "alice_post_view";
+
+  function applyPostView(mode) {
+    var wrap = document.getElementById("post-list-wrap");
+    if (!wrap) return;
+    var m = mode === "list" ? "list" : "grid";
+    wrap.classList.remove("view-grid", "view-list");
+    wrap.classList.add(m === "list" ? "view-list" : "view-grid");
+    document.querySelectorAll(".view-btn").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-view") === m);
+    });
+  }
+
+  function initViewSwitcher() {
+    var wrap = document.getElementById("post-list-wrap");
+    if (!wrap) return;
+    var saved = "grid";
+    try {
+      saved = localStorage.getItem(VIEW_KEY) || "grid";
+    } catch (e) {}
+    applyPostView(saved);
+    document.querySelectorAll(".view-btn").forEach(function (btn) {
+      if (btn.dataset.boundView) return;
+      btn.dataset.boundView = "1";
+      btn.addEventListener("click", function () {
+        var v = btn.getAttribute("data-view") || "grid";
+        try {
+          localStorage.setItem(VIEW_KEY, v);
+        } catch (e) {}
+        applyPostView(v);
+      });
+    });
+  }
+
+  var glitchTimer = null;
+  var GLYPHS = "!<>-_\\/[]{}—=+*^?#01@$%&";
+
+  function runScrambleOnce(el, finalText) {
+    if (!el || !finalText) return;
+    var frame = 0;
+    var total = 16;
+    el.classList.add("is-glitching");
+    var iv = setInterval(function () {
+      var out = "";
+      var progress = frame / total;
+      for (var i = 0; i < finalText.length; i++) {
+        var ch = finalText[i];
+        if (ch === " " || i < Math.floor(progress * finalText.length)) {
+          out += ch;
+        } else {
+          out += GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+        }
+      }
+      el.textContent = out;
+      frame++;
+      if (frame > total) {
+        clearInterval(iv);
+        el.textContent = finalText;
+        el.setAttribute("data-text", finalText);
+        setTimeout(function () {
+          el.classList.remove("is-glitching");
+        }, 220);
+      }
+    }, 34);
+  }
+
+  function initHeroGlitchFx() {
+    if (glitchTimer) {
+      clearInterval(glitchTimer);
+      glitchTimer = null;
+    }
+    var hero = document.getElementById("pjax-hero");
+    var titleEl = document.getElementById("hero-title");
+    if (!hero || !titleEl) return;
+    var hideText = hero.getAttribute("data-hide-text") === "1";
+    var contentEl = hero.querySelector(".hero-content");
+    if (contentEl) contentEl.style.display = hideText ? "none" : "";
+    var isHomeFx = hero.getAttribute("data-home-fx") === "1";
+    titleEl.classList.toggle("hero-title-fx", isHomeFx);
+    if (!isHomeFx) return;
+    var finalText = titleEl.getAttribute("data-text") || hero.getAttribute("data-title") || titleEl.textContent || "";
+    titleEl.setAttribute("data-text", finalText);
+    runScrambleOnce(titleEl, finalText);
+    glitchTimer = setInterval(function () {
+      var cur = document.getElementById("hero-title");
+      if (!cur || !cur.classList.contains("hero-title-fx")) return;
+      runScrambleOnce(cur, finalText);
+    }, 8500);
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    initViewSwitcher();
+    initHeroGlitchFx();
+  });
+
+  // 兼容 PJAX 局部刷新后重新初始化
+  var mo = new MutationObserver(function () {
+    initViewSwitcher();
+  });
+  document.addEventListener("DOMContentLoaded", function () {
+    var main = document.getElementById("pjax-main");
+    if (main) mo.observe(main, { childList: true });
+    var hero = document.getElementById("pjax-hero");
+    if (hero) {
+      new MutationObserver(function () {
+        initHeroGlitchFx();
+      }).observe(hero, { attributes: true, attributeFilter: ["data-hide-text", "data-home-fx", "data-title"] });
+    }
+  });
+})();

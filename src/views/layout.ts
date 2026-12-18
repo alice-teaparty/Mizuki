@@ -10,6 +10,7 @@ export interface LayoutOptions {
   ogImage?: string;
   activeNav?: string;
   compactHero?: boolean;
+  hideHeroText?: boolean;
   heroTitle?: string;
   heroSubtitle?: string;
   sidebar: SidebarData;
@@ -110,6 +111,8 @@ export function renderLayout(opts: LayoutOptions): string {
       </aside>`
     : "";
 
+  const heroTitleText = opts.heroTitle || s.home_title;
+  const isHomeHero = !opts.compactHero && !opts.hideHeroText;
   return `<!DOCTYPE html>
 <html lang="zh-CN" style="--hue:${Number(s.theme_hue) || 265}">
 <head>
@@ -185,11 +188,11 @@ export function renderLayout(opts: LayoutOptions): string {
     </div>
   </div>
 
-  <section id="pjax-hero" class="hero${opts.compactHero ? " hero-compact" : ""}" data-compact="${opts.compactHero ? "1" : "0"}" data-title="${escapeHtml(opts.heroTitle || s.home_title)}" data-subtitles="${escapeHtml(JSON.stringify(heroSubtitles))}">
+  <section id="pjax-hero" class="hero${opts.compactHero ? " hero-compact" : ""}${opts.hideHeroText ? " hero-no-text" : ""}" data-compact="${opts.compactHero ? "1" : "0"}" data-hide-text="${opts.hideHeroText ? "1" : "0"}" data-home-fx="${isHomeHero ? "1" : "0"}" data-title="${escapeHtml(heroTitleText)}" data-subtitles="${escapeHtml(JSON.stringify(heroSubtitles))}">
     ${slidesHtml}
     <div class="hero-overlay"></div>
-    <div class="hero-content">
-      <h1 id="hero-title" class="hero-title">${escapeHtml(opts.heroTitle || s.home_title)}</h1>
+    <div class="hero-content"${opts.hideHeroText ? ' style="display:none"' : ""}>
+      <h1 id="hero-title" class="hero-title${isHomeHero ? " hero-title-fx" : ""}" data-text="${escapeHtml(heroTitleText)}">${escapeHtml(heroTitleText)}</h1>
       <p id="hero-subtitle" class="hero-subtitle">${escapeHtml(heroSubtitles[0] || s.site_subtitle)}</p>
     </div>
     <div class="hero-waves" aria-hidden="true">
