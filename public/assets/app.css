@@ -1158,3 +1158,39 @@ html.dark .hm-l4 { background: oklch(0.76 0.17 var(--hue)); }
   75% { transform: translate(-1px, 0); }
   100% { transform: translate(0, 0); }
 }
+
+/* 故障瞬间隐藏静态本体，仅由上下两半 RGB 错位切片干净撕裂，彻底消除重叠残影 */
+.hero-title-fx.is-glitching,
+.hero-subtitle-fx.is-glitching {
+  background: none !important;
+  -webkit-text-fill-color: transparent !important;
+  color: transparent !important;
+}
+.hero-title-fx.is-glitching::before,
+.hero-subtitle-fx.is-glitching::before {
+  opacity: 1 !important;
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  text-shadow: -2.5px 0 #00f5ff, 2px 0 #ff4fd8;
+  clip-path: inset(0 0 50% 0);
+  animation: aliceTearTop 0.24s steps(2, end) infinite;
+}
+.hero-title-fx.is-glitching::after,
+.hero-subtitle-fx.is-glitching::after {
+  opacity: 1 !important;
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  text-shadow: 2.5px 0 #ff4fd8, -2px 0 #00f5ff;
+  clip-path: inset(50% 0 0 0);
+  animation: aliceTearBottom 0.24s steps(2, end) infinite;
+}
+@keyframes aliceTearTop {
+  0% { transform: translate(-3px, -0.5px); clip-path: inset(0 0 52% 0); }
+  50% { transform: translate(2.5px, 0); clip-path: inset(0 0 46% 0); }
+  100% { transform: translate(-1.5px, 0.5px); clip-path: inset(0 0 50% 0); }
+}
+@keyframes aliceTearBottom {
+  0% { transform: translate(3px, 0.5px); clip-path: inset(48% 0 0 0); }
+  50% { transform: translate(-2.5px, 0); clip-path: inset(54% 0 0 0); }
+  100% { transform: translate(1.5px, -0.5px); clip-path: inset(50% 0 0 0); }
+}
