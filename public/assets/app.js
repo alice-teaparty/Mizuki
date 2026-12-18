@@ -1073,8 +1073,10 @@
 
   var mo = new MutationObserver(function () {
     initViewSwitcher();
+    document.body.classList.toggle("is-article-page", location.pathname.indexOf("/posts/") === 0);
   });
   document.addEventListener("DOMContentLoaded", function () {
+    document.body.classList.toggle("is-article-page", location.pathname.indexOf("/posts/") === 0);
     var main = document.getElementById("pjax-main");
     if (main) mo.observe(main, { childList: true });
     var hero = document.getElementById("pjax-hero");
