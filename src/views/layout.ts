@@ -133,7 +133,7 @@ export function renderLayout(opts: LayoutOptions): string {
   <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
   <link rel="icon" href="/assets/iconwiki.gif" />
   <link rel="alternate" type="application/rss+xml" title="${escapeHtml(s.site_title)} RSS" href="/rss.xml" />
-  <link rel="stylesheet" href="/assets/app.css?v=7" />
+  <link rel="stylesheet" href="/assets/app.css?v=8" />
   ${s.custom_css ? `<style id="alice-custom-css">${s.custom_css}</style>` : ""}
   ${s.custom_head_html || ""}
   <script>
@@ -145,7 +145,7 @@ export function renderLayout(opts: LayoutOptions): string {
     })();
   </script>
 </head>
-<body>
+<body class="${opts.ogType === "article" ? "is-article-page" : ""}">
   <div id="read-progress"></div>
   <div id="pjax-bar"></div>
 
@@ -287,7 +287,7 @@ export function renderLayout(opts: LayoutOptions): string {
   ${musicHtml}
 
   <script>window.__ALICE_CFG__=${clientCfg};</script>
-  <script src="/assets/app.js?v=7"></script>
+  <script src="/assets/app.js?v=8"></script>
 </body>
 </html>`;
 }

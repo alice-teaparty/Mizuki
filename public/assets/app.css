@@ -1538,3 +1538,16 @@ html.dark .hm-l4 { background: oklch(0.76 0.17 var(--hue)); }
   0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
   50% { opacity: 0.35; transform: scale(0.82) rotate(20deg); }
 }
+
+/* ==================== 文章详情页默认居中沉浸阅读布局 ==================== */
+body.is-article-page .container {
+  grid-template-columns: minmax(0, 860px) !important;
+  justify-content: center;
+}
+body.is-article-page .sidebar {
+  display: none !important;
+}
+body.is-article-page .main-col {
+  width: 100%;
+  margin: 0 auto;
+}
