@@ -936,7 +936,9 @@
       for (var k = 0; k < remain; k++) {
         tail += GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
       }
-      el.textContent = locked + tail;
+      var curStr = locked + tail;
+      el.textContent = curStr;
+      el.setAttribute("data-text", curStr);
       if (idx < text.length) {
         fxTimers.push(setTimeout(step, speed));
       } else {
@@ -970,11 +972,13 @@
         else out += GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
       }
       el.textContent = out;
+      el.setAttribute("data-text", out);
       frame++;
       if (frame <= total) {
         fxTimers.push(setTimeout(tick, 58));
       } else {
         el.textContent = text;
+        el.setAttribute("data-text", text);
         el.classList.remove("is-glitching");
       }
     }
