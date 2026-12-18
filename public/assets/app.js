@@ -1000,8 +1000,21 @@
     if (!isHomeFx) return;
 
     var finalTitle = titleEl.getAttribute("data-text") || hero.getAttribute("data-title") || titleEl.textContent || "";
-    titleEl.textContent = finalTitle;
     titleEl.classList.remove("is-glitching", "is-typing");
+    titleEl.innerHTML = "";
+    for (var ti = 0; ti < finalTitle.length; ti++) {
+      var ch = finalTitle[ti];
+      var sp = document.createElement("span");
+      if (ch === " ") {
+        sp.className = "ht-space";
+        sp.innerHTML = "&nbsp;";
+      } else {
+        sp.className = "ht-char";
+        sp.textContent = ch;
+        sp.style.setProperty("--d", ti * 48 + "ms");
+      }
+      titleEl.appendChild(sp);
+    }
 
     if (!subEl) return;
     var subs = [];
@@ -1019,6 +1032,7 @@
       curSub.textContent = str;
       var caret = document.createElement("span");
       caret.className = "hero-caret";
+      caret.textContent = "✦";
       curSub.appendChild(caret);
       return true;
     }
