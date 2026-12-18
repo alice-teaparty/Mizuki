@@ -69,6 +69,8 @@
 
   function startTypewriter(lines) {
     clearTimeout(typeTimer);
+    const heroEl = document.getElementById("pjax-hero");
+    if (heroEl && heroEl.getAttribute("data-home-fx") === "1") return;
     const subEl = document.getElementById("hero-subtitle");
     if (!subEl || !Array.isArray(lines) || !lines.length) return;
     if (lines.length === 1) {
@@ -970,7 +972,7 @@
       el.textContent = out;
       frame++;
       if (frame <= total) {
-        fxTimers.push(setTimeout(tick, 32));
+        fxTimers.push(setTimeout(tick, 58));
       } else {
         el.textContent = text;
         el.classList.remove("is-glitching");
@@ -1002,18 +1004,18 @@
       subs = [subEl ? subEl.textContent || "" : ""];
     }
 
-    // 主标题打字机 + 故障解码，完成后定期轻故障闪烁
-    typeScramble(titleEl, finalTitle, { speed: 58, keepCaret: false }, function () {
+    // 主标题慢速打字机 + 故障解码，完成后定期轻故障闪烁
+    typeScramble(titleEl, finalTitle, { speed: 95, keepCaret: false }, function () {
       function loopTitleGlitch() {
         var cur = document.getElementById("hero-title");
         if (!cur || !cur.classList.contains("hero-title-fx")) return;
         pulseGlitch(cur, finalTitle);
-        fxTimers.push(setTimeout(loopTitleGlitch, 9000));
+        fxTimers.push(setTimeout(loopTitleGlitch, 12000));
       }
-      fxTimers.push(setTimeout(loopTitleGlitch, 8000));
+      fxTimers.push(setTimeout(loopTitleGlitch, 11000));
     });
 
-    // 副标题打字机 + 故障解码 + 多句轮播
+    // 副标题慢速打字机 + 故障解码 + 充足停留时间轮播
     if (subEl) {
       var subIdx = 0;
       function playNextSub() {
@@ -1021,20 +1023,20 @@
         if (!curSub || !curSub.classList.contains("hero-subtitle-fx")) return;
         var line = String(subs[subIdx % subs.length] || "");
         subIdx++;
-        typeScramble(curSub, line, { speed: 54, keepCaret: true }, function () {
+        typeScramble(curSub, line, { speed: 92, keepCaret: true }, function () {
           fxTimers.push(
             setTimeout(function () {
               if (subs.length > 1) {
                 playNextSub();
               } else {
                 pulseGlitch(curSub, line);
-                fxTimers.push(setTimeout(playNextSub, 6500));
+                fxTimers.push(setTimeout(playNextSub, 8000));
               }
-            }, 4600)
+            }, 6800)
           );
         });
       }
-      fxTimers.push(setTimeout(playNextSub, 450));
+      fxTimers.push(setTimeout(playNextSub, 700));
     }
   }
 

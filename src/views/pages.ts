@@ -71,7 +71,6 @@ export function renderPostListPage(opts: {
         )
         .join("")}
       ${opts.activeTag ? `<span class="filter-pill active">标签: #${escapeHtml(opts.activeTag)}</span>` : ""}
-      <a class="filter-pill filter-pill-random" href="/random" title="从全部茶会日记中随机抽一篇">${ICONS.shuffle(13)} 随缘品茶</a>
     </div>
   </div>`;
 

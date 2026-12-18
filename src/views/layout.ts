@@ -278,6 +278,7 @@ export function renderLayout(opts: LayoutOptions): string {
 
   <div class="float-rail" aria-label="快捷工具">
     <button id="rail-top" class="float-rail-btn" type="button" title="回到顶部">${ICONS.arrowUp(17)}</button>
+    <a class="float-rail-btn" href="/random" title="随缘品茶（随机逛一篇）" style="font-size:1.05rem;text-decoration:none">🍵</a>
     <button id="rail-zen" class="float-rail-btn" type="button" title="切换沉浸阅读">${ICONS.bookOpen(17)}</button>
     <button id="rail-fx" class="float-rail-btn" type="button" title="仙境茶会星芒开关">${ICONS.sparkles(17)}</button>
     <button id="rail-comments" class="float-rail-btn" type="button" title="直达评论区">${ICONS.message(17)}</button>
