@@ -1121,3 +1121,20 @@ html.dark .hm-l4 { background: oklch(0.76 0.17 var(--hue)); }
   0%, 49% { opacity: 0.95; }
   50%, 100% { opacity: 0; }
 }
+
+/* 确保首页主标题与副标题始终分两行居中排列 */
+.hero-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.hero-title-fx,
+.hero-subtitle-fx {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}

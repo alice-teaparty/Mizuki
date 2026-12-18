@@ -14,6 +14,13 @@ function formatDate(d: string): string {
   return (d || "").slice(0, 10);
 }
 
+function formatDateTime(d: string): string {
+  const s = (d || "").trim();
+  if (!s) return "";
+  if (s.length >= 16) return s.slice(0, 16).replace("T", " ");
+  return s.slice(0, 10);
+}
+
 function avatarHue(name: string): number {
   let h = 0;
   for (let i = 0; i < name.length; i++) {
@@ -79,7 +86,6 @@ export function renderPostListPage(opts: {
           return `<article class="card post-card${hasExplicitCover ? "" : " no-explicit-cover"}">
             <a class="post-card-cover" href="${postUrl}">
               <img src="${escapeHtml(cardCover)}" alt="${escapeHtml(p.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/banner-d1.webp'" />
-              <img class="post-card-avatar" src="/assets/avatar.webp" alt="爱丽丝" loading="lazy" />
               ${p.pinned ? '<span class="post-cover-pin">置顶</span>' : ""}
               ${p.mood ? `<span class="post-cover-mood">${escapeHtml(p.mood)}</span>` : ""}
             </a>
@@ -100,7 +106,7 @@ export function renderPostListPage(opts: {
                 ${p.description ? `<p class="post-desc">${escapeHtml(p.description)}</p>` : ""}
               </div>
               <div class="post-card-footer">
-                <span class="grid-meta">${escapeHtml(formatDate(p.published_at))} · ${p.reading_time || 1} min read</span>
+                <span class="grid-meta">${escapeHtml(formatDateTime(p.published_at))} · 约 ${p.reading_time || 1} 分钟阅读</span>
                 ${
                   tags.length
                     ? `<div class="tag-cloud">${tags
@@ -248,7 +254,7 @@ export function renderPostDetailPage(opts: {
     <header class="article-header">
       <h1 class="article-title">${escapeHtml(post.title)}</h1>
       <div class="post-meta">
-        <span class="meta-chip">${ICONS.calendar(14)}${escapeHtml(formatDate(post.published_at))}</span>
+        <span class="meta-chip">${ICONS.calendar(14)}${escapeHtml(formatDateTime(post.published_at))}</span>
         <a class="meta-chip meta-cat" href="/category/${encodeURIComponent(post.category)}">${ICONS.folder(14)}${escapeHtml(post.category)}</a>
         <span class="meta-chip">${ICONS.fileText(14)}${post.word_count || 0} 字 · 预计阅读 ${post.reading_time || 1} 分钟</span>
         <span class="meta-chip">${ICONS.eye(14)}${post.views || 0} 次阅读</span>
