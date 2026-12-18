@@ -15,6 +15,18 @@ import type { CommentRow, CustomPage, CustomWidget, Env } from "../lib/types";
 
 export const apiRoutes = new Hono<{ Bindings: Env }>();
 
+function purgeEdgeCache(c: any, paths: string[]) {
+  const cache = (caches as unknown as { default?: Cache }).default;
+  if (!cache) return;
+  const origin = new URL(c.req.url).origin;
+  const tasks = Array.from(new Set(paths)).map((p) =>
+    cache.delete(new Request(`${origin}${p}`, { method: "GET" })).catch(() => false)
+  );
+  if (c.executionCtx?.waitUntil) {
+    c.executionCtx.waitUntil(Promise.all(tasks));
+  }
+}
+
 // --- 公开接口 ---
 
 apiRoutes.get("/public/search", async (c) => {
@@ -76,6 +88,7 @@ apiRoutes.post("/public/posts/:slug/comments", async (c) => {
     .bind(post.id, parentId, authorName, authorEmail, content)
     .run();
 
+  purgeEdgeCache(c, [`/posts/${encodeURIComponent(slug)}`, "/"]);
   return c.json({ ok: true, id: res.meta.last_row_id }, 201);
 });
 
@@ -92,9 +105,13 @@ apiRoutes.use("/v1/*", async (c, next) => {
     return c.json({ error: "未授权：API_KEY 无效" }, 401);
   }
   await next();
-  // 所有写操作成功后自动清除内存侧边栏缓存，确保新文章/新设置/新模块立即可见
+  // 所有写操作成功后自动清除内存侧边栏缓存 + Cloudflare 边缘页面缓存，兼顾 D1 省额度与秒级刷新
   if (["POST", "PUT", "DELETE"].includes(c.req.method) && c.res.status < 400) {
     invalidateSidebarCache();
+    const purgeList = ["/", "/archive", "/rss.xml", "/sitemap.xml", "/friends", "/anime"];
+    const m = c.req.path.match(/^\/api\/v1\/posts\/([^/]+)$/);
+    if (m && m[1]) purgeList.push(`/posts/${m[1]}`);
+    purgeEdgeCache(c, purgeList);
   }
 });
 
