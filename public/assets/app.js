@@ -1000,56 +1000,56 @@
     if (!isHomeFx) return;
 
     var finalTitle = titleEl.getAttribute("data-text") || hero.getAttribute("data-title") || titleEl.textContent || "";
+    titleEl.textContent = finalTitle;
+    titleEl.classList.remove("is-glitching", "is-typing");
+
+    if (!subEl) return;
     var subs = [];
     try {
       subs = JSON.parse(hero.getAttribute("data-subtitles") || "[]");
     } catch (e) {}
     if (!Array.isArray(subs) || !subs.length) {
-      subs = [subEl ? subEl.textContent || "" : ""];
+      subs = [subEl.textContent || ""];
     }
 
-    // 主标题慢速打字机 + 故障解码，完成后定期轻故障闪烁
-    typeScramble(titleEl, finalTitle, { speed: 95, keepCaret: false }, function () {
-      function loopTitleGlitch() {
-        var cur = document.getElementById("hero-title");
-        if (!cur || !cur.classList.contains("hero-title-fx")) return;
-        pulseGlitch(cur, finalTitle);
-        fxTimers.push(setTimeout(loopTitleGlitch, 12000));
-      }
-      fxTimers.push(setTimeout(loopTitleGlitch, 11000));
-    });
-
-    // 副标题慢速打字机 + 故障解码 + 充足停留时间轮播
-    if (subEl) {
-      var subIdx = 0;
-      function playNextSub() {
-        var curSub = document.getElementById("hero-subtitle");
-        if (!curSub || !curSub.classList.contains("hero-subtitle-fx")) return;
-        var line = String(subs[subIdx % subs.length] || "");
-        subIdx++;
-        typeScramble(curSub, line, { speed: 92, keepCaret: true }, function () {
-          // 停留中段触发一次与主标题同款的双层故障闪烁
-          fxTimers.push(
-            setTimeout(function () {
-              var sNow = document.getElementById("hero-subtitle");
-              if (sNow && sNow.classList.contains("hero-subtitle-fx")) {
-                pulseGlitch(sNow, line);
-              }
-            }, 3200)
-          );
-          fxTimers.push(
-            setTimeout(function () {
-              if (subs.length > 1) {
-                playNextSub();
-              } else {
-                fxTimers.push(setTimeout(playNextSub, 8000));
-              }
-            }, 7200)
-          );
-        });
-      }
-      fxTimers.push(setTimeout(playNextSub, 700));
+    var subIdx = 0;
+    function renderSub(str) {
+      var curSub = document.getElementById("hero-subtitle");
+      if (!curSub || !curSub.classList.contains("hero-subtitle-fx")) return false;
+      curSub.textContent = str;
+      var caret = document.createElement("span");
+      caret.className = "hero-caret";
+      curSub.appendChild(caret);
+      return true;
     }
+
+    function playNextSub() {
+      var line = String(subs[subIdx % subs.length] || "");
+      subIdx++;
+      var ci = 0;
+      function typeStep() {
+        ci++;
+        if (!renderSub(line.slice(0, ci))) return;
+        if (ci < line.length) {
+          fxTimers.push(setTimeout(typeStep, 72));
+        } else {
+          if (subs.length <= 1) return;
+          fxTimers.push(setTimeout(eraseStep, 5200));
+        }
+      }
+      function eraseStep() {
+        ci--;
+        if (!renderSub(line.slice(0, Math.max(0, ci)))) return;
+        if (ci > 0) {
+          fxTimers.push(setTimeout(eraseStep, 32));
+        } else {
+          fxTimers.push(setTimeout(playNextSub, 380));
+        }
+      }
+      fxTimers.push(setTimeout(typeStep, 180));
+    }
+
+    fxTimers.push(setTimeout(playNextSub, 320));
   }
 
   document.addEventListener("DOMContentLoaded", function () {
