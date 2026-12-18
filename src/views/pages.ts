@@ -66,16 +66,6 @@ export function renderPostListPage(opts: {
       ${opts.activeTag ? `<span class="filter-pill active">标签: #${escapeHtml(opts.activeTag)}</span>` : ""}
       <a class="filter-pill filter-pill-random" href="/random" title="从全部茶会日记中随机抽一篇">${ICONS.shuffle(13)} 随缘品茶</a>
     </div>
-    <div class="view-switcher" role="group" aria-label="文章展示方式">
-      <button type="button" class="view-btn active" data-view="grid" title="卡片网格视图">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-        <span>卡片</span>
-      </button>
-      <button type="button" class="view-btn" data-view="list" title="经典列表视图">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-        <span>列表</span>
-      </button>
-    </div>
   </div>`;
 
   const cards = opts.posts.length

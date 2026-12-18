@@ -166,6 +166,7 @@ export function renderLayout(opts: LayoutOptions): string {
         <a class="icon-btn" href="/random" title="随缘品茶（随机逛一篇）">${ICONS.shuffle(17)}</a>
         <button id="btn-search" class="icon-btn" type="button" title="搜索 (Ctrl+K)">${ICONS.search(17)}</button>
         <button id="btn-fx" class="icon-btn" type="button" title="仙境茶会星芒特效开关">${ICONS.sparkles(17)}</button>
+        <button id="btn-view" class="icon-btn" type="button" title="切换文章视图：当前卡片网格"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
         <button id="btn-zen" class="icon-btn" type="button" title="沉浸单栏阅读切换">${ICONS.bookOpen(17)}</button>
         <button id="btn-hue" class="icon-btn" type="button" title="爱丽丝主题调色板">${ICONS.palette(17)}</button>
         <button id="btn-dark" class="icon-btn" type="button" title="切换暗黑模式">${ICONS.moon(17)}</button>
@@ -193,7 +194,7 @@ export function renderLayout(opts: LayoutOptions): string {
     <div class="hero-overlay"></div>
     <div class="hero-content"${opts.hideHeroText ? ' style="display:none"' : ""}>
       <h1 id="hero-title" class="hero-title${isHomeHero ? " hero-title-fx" : ""}" data-text="${escapeHtml(heroTitleText)}">${escapeHtml(heroTitleText)}</h1>
-      <p id="hero-subtitle" class="hero-subtitle">${escapeHtml(heroSubtitles[0] || s.site_subtitle)}</p>
+      <p id="hero-subtitle" class="hero-subtitle${isHomeHero ? " hero-subtitle-fx" : ""}" data-text="${escapeHtml(heroSubtitles[0] || s.site_subtitle)}">${escapeHtml(heroSubtitles[0] || s.site_subtitle)}</p>
     </div>
     <div class="hero-waves" aria-hidden="true">
       <svg viewBox="0 0 1440 70" preserveAspectRatio="none">
@@ -249,7 +250,6 @@ export function renderLayout(opts: LayoutOptions): string {
 
   <footer class="footer">
     <div>© ${new Date().getFullYear()} ${escapeHtml(s.profile_name)} · ${escapeHtml(s.site_title)} · 累计 ${sidebar.stats.postCount} 篇 · ${sidebar.stats.commentCount} 条茶会留言</div>
-    <div style="margin-top:4px">Powered by <a href="https://workers.cloudflare.com" target="_blank" rel="noopener">Cloudflare Workers + D1</a> · <a href="/rss.xml">RSS</a> · <a href="/sitemap.xml">Sitemap</a> · <a href="/admin">管理后台</a></div>
   </footer>
 
   <div id="search-modal" class="search-modal">

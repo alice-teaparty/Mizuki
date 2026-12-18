@@ -1068,3 +1068,56 @@ html.dark .hm-l4 { background: oklch(0.76 0.17 var(--hue)); }
     height: 180px;
   }
 }
+
+/* ==================== 首页副标题彩色渐变 + 故障打字机光标 ==================== */
+.hero-subtitle-fx {
+  position: relative;
+  display: inline-block;
+  font-weight: 600;
+  min-height: 1.6em;
+  background: linear-gradient(
+    90deg,
+    #ffd6e8 0%,
+    #fff3b0 28%,
+    #a8f9ff 56%,
+    #d6bcfa 82%,
+    #ffd6e8 100%
+  );
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.45));
+  animation: aliceTitleFlow 7s linear infinite;
+}
+.hero-title-fx.is-typing::after,
+.hero-subtitle-fx.is-typing::after {
+  content: "▍";
+  position: static;
+  display: inline-block;
+  margin-left: 3px;
+  opacity: 0.92;
+  color: #7afcff;
+  -webkit-text-fill-color: #7afcff;
+  animation: aliceCaretBlink 0.72s steps(1, end) infinite;
+}
+.hero-subtitle-fx::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.hero-subtitle-fx.is-glitching::before {
+  opacity: 0.8;
+  color: #7afcff;
+  -webkit-text-fill-color: #7afcff;
+  transform: translate(-1.5px, 0);
+  clip-path: inset(14% 0 52% 0);
+  animation: aliceGlitchTop 0.26s steps(2, end) infinite;
+}
+@keyframes aliceCaretBlink {
+  0%, 49% { opacity: 0.95; }
+  50%, 100% { opacity: 0; }
+}

@@ -864,96 +864,178 @@
   initWonderlandAndRail();
 })();
 
-/* ==================== 视图切换（默认卡片网格 / 经典列表）& 首页乱码故障标题 ==================== */
+/* ==================== 右上角视图切换（默认卡片网格 / 经典列表）& 首页故障打字机特效 ==================== */
 (function () {
   var VIEW_KEY = "alice_post_view";
+  var ICON_GRID = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>';
+  var ICON_LIST = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>';
+
+  function getSavedView() {
+    try {
+      return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid";
+    } catch (e) {
+      return "grid";
+    }
+  }
 
   function applyPostView(mode) {
-    var wrap = document.getElementById("post-list-wrap");
-    if (!wrap) return;
     var m = mode === "list" ? "list" : "grid";
-    wrap.classList.remove("view-grid", "view-list");
-    wrap.classList.add(m === "list" ? "view-list" : "view-grid");
-    document.querySelectorAll(".view-btn").forEach(function (btn) {
-      btn.classList.toggle("active", btn.getAttribute("data-view") === m);
-    });
+    var wrap = document.getElementById("post-list-wrap");
+    if (wrap) {
+      wrap.classList.remove("view-grid", "view-list");
+      wrap.classList.add(m === "list" ? "view-list" : "view-grid");
+    }
+    var btn = document.getElementById("btn-view");
+    if (btn) {
+      btn.innerHTML = m === "list" ? ICON_LIST : ICON_GRID;
+      btn.title = m === "list" ? "文章视图：当前经典列表（点击切换卡片）" : "文章视图：当前卡片网格（点击切换列表）";
+    }
   }
 
   function initViewSwitcher() {
-    var wrap = document.getElementById("post-list-wrap");
-    if (!wrap) return;
-    var saved = "grid";
-    try {
-      saved = localStorage.getItem(VIEW_KEY) || "grid";
-    } catch (e) {}
-    applyPostView(saved);
-    document.querySelectorAll(".view-btn").forEach(function (btn) {
-      if (btn.dataset.boundView) return;
+    applyPostView(getSavedView());
+    var btn = document.getElementById("btn-view");
+    if (btn && !btn.dataset.boundView) {
       btn.dataset.boundView = "1";
       btn.addEventListener("click", function () {
-        var v = btn.getAttribute("data-view") || "grid";
+        var next = getSavedView() === "list" ? "grid" : "list";
         try {
-          localStorage.setItem(VIEW_KEY, v);
+          localStorage.setItem(VIEW_KEY, next);
         } catch (e) {}
-        applyPostView(v);
+        applyPostView(next);
       });
-    });
+    }
   }
 
-  var glitchTimer = null;
+  var fxTimers = [];
   var GLYPHS = "!<>-_\\/[]{}—=+*^?#01@$%&";
 
-  function runScrambleOnce(el, finalText) {
-    if (!el || !finalText) return;
-    var frame = 0;
-    var total = 16;
+  function clearFxTimers() {
+    while (fxTimers.length) {
+      clearTimeout(fxTimers.pop());
+    }
+  }
+
+  function typeScramble(el, targetText, opts, onDone) {
+    if (!el) return;
+    var text = String(targetText || "");
+    var speed = (opts && opts.speed) || 52;
+    var idx = 0;
+    el.classList.add("is-typing");
     el.classList.add("is-glitching");
-    var iv = setInterval(function () {
+    el.setAttribute("data-text", text);
+
+    function step() {
+      if (!document.body.contains(el)) return;
+      idx++;
+      var locked = text.slice(0, idx);
+      var tail = "";
+      var remain = Math.min(2, text.length - idx);
+      for (var k = 0; k < remain; k++) {
+        tail += GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+      }
+      el.textContent = locked + tail;
+      if (idx < text.length) {
+        fxTimers.push(setTimeout(step, speed));
+      } else {
+        el.textContent = text;
+        el.setAttribute("data-text", text);
+        fxTimers.push(
+          setTimeout(function () {
+            el.classList.remove("is-glitching");
+            if (opts && opts.keepCaret === false) el.classList.remove("is-typing");
+            if (onDone) onDone();
+          }, 260)
+        );
+      }
+    }
+    el.textContent = "";
+    fxTimers.push(setTimeout(step, 40));
+  }
+
+  function pulseGlitch(el, text) {
+    if (!el || !text) return;
+    var frame = 0;
+    var total = 10;
+    el.classList.add("is-glitching");
+    function tick() {
+      if (!document.body.contains(el)) return;
       var out = "";
       var progress = frame / total;
-      for (var i = 0; i < finalText.length; i++) {
-        var ch = finalText[i];
-        if (ch === " " || i < Math.floor(progress * finalText.length)) {
-          out += ch;
-        } else {
-          out += GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
-        }
+      for (var i = 0; i < text.length; i++) {
+        var ch = text[i];
+        if (ch === " " || i < Math.floor(progress * text.length)) out += ch;
+        else out += GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
       }
       el.textContent = out;
       frame++;
-      if (frame > total) {
-        clearInterval(iv);
-        el.textContent = finalText;
-        el.setAttribute("data-text", finalText);
-        setTimeout(function () {
-          el.classList.remove("is-glitching");
-        }, 220);
+      if (frame <= total) {
+        fxTimers.push(setTimeout(tick, 32));
+      } else {
+        el.textContent = text;
+        el.classList.remove("is-glitching");
       }
-    }, 34);
+    }
+    tick();
   }
 
   function initHeroGlitchFx() {
-    if (glitchTimer) {
-      clearInterval(glitchTimer);
-      glitchTimer = null;
-    }
+    clearFxTimers();
     var hero = document.getElementById("pjax-hero");
     var titleEl = document.getElementById("hero-title");
+    var subEl = document.getElementById("hero-subtitle");
     if (!hero || !titleEl) return;
     var hideText = hero.getAttribute("data-hide-text") === "1";
     var contentEl = hero.querySelector(".hero-content");
     if (contentEl) contentEl.style.display = hideText ? "none" : "";
     var isHomeFx = hero.getAttribute("data-home-fx") === "1";
     titleEl.classList.toggle("hero-title-fx", isHomeFx);
+    if (subEl) subEl.classList.toggle("hero-subtitle-fx", isHomeFx);
     if (!isHomeFx) return;
-    var finalText = titleEl.getAttribute("data-text") || hero.getAttribute("data-title") || titleEl.textContent || "";
-    titleEl.setAttribute("data-text", finalText);
-    runScrambleOnce(titleEl, finalText);
-    glitchTimer = setInterval(function () {
-      var cur = document.getElementById("hero-title");
-      if (!cur || !cur.classList.contains("hero-title-fx")) return;
-      runScrambleOnce(cur, finalText);
-    }, 8500);
+
+    var finalTitle = titleEl.getAttribute("data-text") || hero.getAttribute("data-title") || titleEl.textContent || "";
+    var subs = [];
+    try {
+      subs = JSON.parse(hero.getAttribute("data-subtitles") || "[]");
+    } catch (e) {}
+    if (!Array.isArray(subs) || !subs.length) {
+      subs = [subEl ? subEl.textContent || "" : ""];
+    }
+
+    // 主标题打字机 + 故障解码，完成后定期轻故障闪烁
+    typeScramble(titleEl, finalTitle, { speed: 58, keepCaret: false }, function () {
+      function loopTitleGlitch() {
+        var cur = document.getElementById("hero-title");
+        if (!cur || !cur.classList.contains("hero-title-fx")) return;
+        pulseGlitch(cur, finalTitle);
+        fxTimers.push(setTimeout(loopTitleGlitch, 9000));
+      }
+      fxTimers.push(setTimeout(loopTitleGlitch, 8000));
+    });
+
+    // 副标题打字机 + 故障解码 + 多句轮播
+    if (subEl) {
+      var subIdx = 0;
+      function playNextSub() {
+        var curSub = document.getElementById("hero-subtitle");
+        if (!curSub || !curSub.classList.contains("hero-subtitle-fx")) return;
+        var line = String(subs[subIdx % subs.length] || "");
+        subIdx++;
+        typeScramble(curSub, line, { speed: 54, keepCaret: true }, function () {
+          fxTimers.push(
+            setTimeout(function () {
+              if (subs.length > 1) {
+                playNextSub();
+              } else {
+                pulseGlitch(curSub, line);
+                fxTimers.push(setTimeout(playNextSub, 6500));
+              }
+            }, 4600)
+          );
+        });
+      }
+      fxTimers.push(setTimeout(playNextSub, 450));
+    }
   }
 
   document.addEventListener("DOMContentLoaded", function () {
@@ -961,7 +1043,6 @@
     initHeroGlitchFx();
   });
 
-  // 兼容 PJAX 局部刷新后重新初始化
   var mo = new MutationObserver(function () {
     initViewSwitcher();
   });
