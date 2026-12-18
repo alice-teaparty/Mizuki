@@ -1024,15 +1024,23 @@
         var line = String(subs[subIdx % subs.length] || "");
         subIdx++;
         typeScramble(curSub, line, { speed: 92, keepCaret: true }, function () {
+          // 停留中段触发一次与主标题同款的双层故障闪烁
+          fxTimers.push(
+            setTimeout(function () {
+              var sNow = document.getElementById("hero-subtitle");
+              if (sNow && sNow.classList.contains("hero-subtitle-fx")) {
+                pulseGlitch(sNow, line);
+              }
+            }, 3200)
+          );
           fxTimers.push(
             setTimeout(function () {
               if (subs.length > 1) {
                 playNextSub();
               } else {
-                pulseGlitch(curSub, line);
                 fxTimers.push(setTimeout(playNextSub, 8000));
               }
-            }, 6800)
+            }, 7200)
           );
         });
       }
