@@ -1159,7 +1159,7 @@ html.dark .hm-l4 { background: oklch(0.76 0.17 var(--hue)); }
   100% { transform: translate(0, 0); }
 }
 
-/* 故障瞬间隐藏静态本体，仅由上下两半 RGB 错位切片干净撕裂，彻底消除重叠残影 */
+/* 故障瞬间隐藏静态本体，由上下两半保持爱丽丝梦境紫粉蓝渐变错位撕裂，零重影且配色统一 */
 .hero-title-fx.is-glitching,
 .hero-subtitle-fx.is-glitching {
   background: none !important;
@@ -1169,28 +1169,148 @@ html.dark .hm-l4 { background: oklch(0.76 0.17 var(--hue)); }
 .hero-title-fx.is-glitching::before,
 .hero-subtitle-fx.is-glitching::before {
   opacity: 1 !important;
-  color: #f8fafc !important;
-  -webkit-text-fill-color: #f8fafc !important;
-  text-shadow: -2.5px 0 #00f5ff, 2px 0 #ff4fd8;
+  background: linear-gradient(90deg, #ff85c0 0%, #c084fc 35%, #7dd3fc 70%, #f9a8d4 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  filter: drop-shadow(-2px 0 rgba(125, 211, 252, 0.85)) drop-shadow(1.5px 0 rgba(192, 132, 252, 0.75));
   clip-path: inset(0 0 50% 0);
-  animation: aliceTearTop 0.24s steps(2, end) infinite;
+  animation: aliceTearTop 0.28s steps(2, end) infinite;
 }
 .hero-title-fx.is-glitching::after,
 .hero-subtitle-fx.is-glitching::after {
   opacity: 1 !important;
-  color: #f8fafc !important;
-  -webkit-text-fill-color: #f8fafc !important;
-  text-shadow: 2.5px 0 #ff4fd8, -2px 0 #00f5ff;
+  background: linear-gradient(90deg, #f472b6 0%, #a855f7 38%, #60a5fa 72%, #f472b6 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  filter: drop-shadow(2px 0 rgba(244, 114, 182, 0.85)) drop-shadow(-1.5px 0 rgba(168, 85, 247, 0.75));
   clip-path: inset(50% 0 0 0);
-  animation: aliceTearBottom 0.24s steps(2, end) infinite;
+  animation: aliceTearBottom 0.28s steps(2, end) infinite;
 }
 @keyframes aliceTearTop {
-  0% { transform: translate(-3px, -0.5px); clip-path: inset(0 0 52% 0); }
-  50% { transform: translate(2.5px, 0); clip-path: inset(0 0 46% 0); }
+  0% { transform: translate(-2.5px, -0.5px); clip-path: inset(0 0 52% 0); }
+  50% { transform: translate(2px, 0); clip-path: inset(0 0 46% 0); }
   100% { transform: translate(-1.5px, 0.5px); clip-path: inset(0 0 50% 0); }
 }
 @keyframes aliceTearBottom {
-  0% { transform: translate(3px, 0.5px); clip-path: inset(48% 0 0 0); }
-  50% { transform: translate(-2.5px, 0); clip-path: inset(54% 0 0 0); }
+  0% { transform: translate(2.5px, 0.5px); clip-path: inset(48% 0 0 0); }
+  50% { transform: translate(-2px, 0); clip-path: inset(54% 0 0 0); }
   100% { transform: translate(1.5px, -0.5px); clip-path: inset(50% 0 0 0); }
+}
+
+/* ==================== 音乐播放器半透明毛玻璃质感 ==================== */
+.music-fab {
+  background: color-mix(in oklch, var(--card) 72%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
+  border: 1px solid color-mix(in oklch, var(--primary) 24%, rgba(255, 255, 255, 0.35)) !important;
+  transition: width 0.25s ease, transform 0.2s ease, background 0.2s ease;
+}
+.music-fab:hover {
+  background: color-mix(in oklch, var(--card) 86%, transparent) !important;
+}
+
+/* ==================== 手机端全面响应式优化 ==================== */
+@media (max-width: 768px) {
+  body {
+    padding-bottom: 84px;
+    overflow-x: hidden;
+  }
+  .navbar-inner {
+    padding: 0 12px;
+    gap: 6px;
+  }
+  .brand span {
+    font-size: 0.96rem;
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .nav-actions {
+    gap: 2px;
+  }
+  .nav-actions .icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+  /* 手机端顶栏隐藏低频图标，避免拥挤溢出 */
+  .nav-actions #btn-zen,
+  .nav-actions a[href="/rss.xml"],
+  .nav-actions a[href="/admin"] {
+    display: none;
+  }
+  .hero {
+    height: 230px;
+  }
+  .hero-compact {
+    height: 165px;
+  }
+  .hero-content {
+    padding: 0 16px;
+    gap: 8px;
+  }
+  .hero-title {
+    font-size: 1.75rem !important;
+    line-height: 1.2;
+  }
+  .hero-subtitle {
+    font-size: 0.88rem !important;
+    line-height: 1.5;
+  }
+  .container {
+    padding: 0 12px;
+    gap: 14px;
+  }
+  /* 手机端分类筛选栏改为单行横向顺滑滚动，不占半屏 */
+  .filter-bar {
+    padding: 10px 12px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .filter-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .filter-pills-group {
+    flex-wrap: nowrap;
+    width: max-content;
+  }
+  .filter-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  /* 手机端音乐播放器自适应屏幕宽度，绝不溢出 */
+  .music-fab {
+    right: 12px;
+    bottom: 12px;
+    width: calc(100vw - 24px);
+    max-width: 348px;
+  }
+  .music-fab.collapsed {
+    width: 48px;
+    height: 48px;
+  }
+  /* 文章正文防撑破屏幕 */
+  .article-card {
+    padding: 18px 14px;
+  }
+  .article-title {
+    font-size: 1.38rem;
+    line-height: 1.35;
+  }
+  .prose pre,
+  .prose table {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .prose img {
+    max-width: 100%;
+    height: auto;
+  }
 }
