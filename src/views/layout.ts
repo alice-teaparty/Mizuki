@@ -133,7 +133,7 @@ export function renderLayout(opts: LayoutOptions): string {
   <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
   <link rel="icon" href="/assets/iconwiki.gif" />
   <link rel="alternate" type="application/rss+xml" title="${escapeHtml(s.site_title)} RSS" href="/rss.xml" />
-  <link rel="stylesheet" href="/assets/app.css?v=8" />
+  <link rel="stylesheet" href="/assets/app.css?v=9" />
   ${s.custom_css ? `<style id="alice-custom-css">${s.custom_css}</style>` : ""}
   ${s.custom_head_html || ""}
   <script>
@@ -227,7 +227,13 @@ export function renderLayout(opts: LayoutOptions): string {
 
       <div id="pjax-sidebar-extra">${opts.extraSidebarHtml || ""}</div>
       ${sidebarWidgetsHtml}
+    </aside>
 
+    <main id="pjax-main" class="main-col">
+      ${opts.bodyHtml}
+    </main>
+
+    <aside class="sidebar-right">
       <section class="card">
         <h3 class="card-title">分类目录</h3>
         <div class="cat-list">${catHtml || '<div style="font-size:.84rem;color:var(--text-muted)">暂无分类</div>'}</div>
@@ -241,11 +247,17 @@ export function renderLayout(opts: LayoutOptions): string {
             </section>`
           : ""
       }
-    </aside>
 
-    <main id="pjax-main" class="main-col">
-      ${opts.bodyHtml}
-    </main>
+      <section class="card quick-links-card">
+        <h3 class="card-title">🍵 茶会传送门</h3>
+        <div class="quick-links-grid">
+          <a class="quick-link-item" href="/random"><span>🎲</span><span>随缘品茶</span></a>
+          <a class="quick-link-item" href="/archive"><span>🕰️</span><span>时光归档</span></a>
+          <a class="quick-link-item" href="/anime"><span>📺</span><span>追番记录</span></a>
+          <a class="quick-link-item" href="/friends"><span>🎀</span><span>茶会友链</span></a>
+        </div>
+      </section>
+    </aside>
   </div>
 
   <footer class="footer">
@@ -287,7 +299,7 @@ export function renderLayout(opts: LayoutOptions): string {
   ${musicHtml}
 
   <script>window.__ALICE_CFG__=${clientCfg};</script>
-  <script src="/assets/app.js?v=8"></script>
+  <script src="/assets/app.js?v=9"></script>
 </body>
 </html>`;
 }
