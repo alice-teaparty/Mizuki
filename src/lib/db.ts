@@ -100,7 +100,7 @@ export async function getSiteSettings(db: D1Database): Promise<SiteSettings> {
 }
 
 let _sidebarCache: { data: SidebarData; exp: number } | null = null;
-const SIDEBAR_TTL_MS = 5 * 60 * 1000; // 5 分钟内存缓存，避免每次请求重复扫描 D1
+const SIDEBAR_TTL_MS = 30 * 60 * 1000; // 30 分钟内存缓存，大幅降低 D1 行读取消耗
 
 export function invalidateSidebarCache(): void {
   _sidebarCache = null;

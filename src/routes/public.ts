@@ -25,28 +25,87 @@ import {
 
 export const publicRoutes = new Hono<{ Bindings: Env }>();
 
-// Cloudflare 边缘 Cache API 缓存公开 HTML 页面（默认 5 分钟），将 D1 每日读行数降低 99%+
+// 屏蔽高频恶意爬虫，防止扫遍 900+ 篇文章耗尽 D1 免费行读取额度
+const BAD_BOT_RE = /Bytespider|GPTBot|ClaudeBot|CCBot|PetalBot|AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|Amazonbot|meta-externalagent/i;
+
+publicRoutes.get("/robots.txt", (c) => {
+  return c.text(
+    [
+      "User-agent: Bytespider",
+      "Disallow: /",
+      "User-agent: GPTBot",
+      "Disallow: /",
+      "User-agent: ClaudeBot",
+      "Disallow: /",
+      "User-agent: CCBot",
+      "Disallow: /",
+      "User-agent: PetalBot",
+      "Disallow: /",
+      "User-agent: AhrefsBot",
+      "Disallow: /",
+      "User-agent: SemrushBot",
+      "Disallow: /",
+      "User-agent: *",
+      "Disallow: /api/",
+      "Disallow: /admin",
+      "Disallow: /random",
+      "Crawl-delay: 10",
+      "",
+    ].join("\n"),
+    200,
+    { "Cache-Control": "public, max-age=86400" }
+  );
+});
+
+// Cloudflare 边缘 Cache API 强力缓存公开 HTML 页面（写入/评论时自动精准清理）
 publicRoutes.use("*", async (c, next) => {
   const path = c.req.path;
+  const ua = c.req.header("user-agent") || "";
+  if (BAD_BOT_RE.test(ua)) {
+    return c.text("Forbidden", 403);
+  }
   if (
     c.req.method !== "GET" ||
     path === "/random" ||
     path === "/admin" ||
+    path === "/robots.txt" ||
     path.startsWith("/api/")
   ) {
     return next();
   }
   const cache = (caches as unknown as { default?: Cache }).default;
-  const cacheKey = new Request(c.req.url, { method: "GET" });
+  // 归一化缓存键：忽略无关查询参数，防止爬虫/分享参数穿透缓存
+  const urlObj = new URL(c.req.url);
+  const pageQ = urlObj.searchParams.get("page");
+  const normUrl =
+    (path.startsWith("/category/") || path.startsWith("/tag/")) && pageQ
+      ? `${urlObj.origin}${path}?page=${encodeURIComponent(pageQ)}`
+      : `${urlObj.origin}${path}`;
+  const cacheKey = new Request(normUrl, { method: "GET" });
   if (cache) {
     const hit = await cache.match(cacheKey);
     if (hit) return hit;
   }
   await next();
   if (c.res.status === 200) {
-    const ttl = path === "/archive" || path === "/sitemap.xml" ? 1800 : 300;
+    let ttl = 900; // 首页/分页 15 分钟（发文自动清缓存）
+    if (path.startsWith("/posts/")) ttl = 21600; // 文章详情 6 小时（改文/评论自动清缓存）
+    else if (
+      path === "/archive" ||
+      path === "/sitemap.xml" ||
+      path === "/rss.xml" ||
+      path === "/anime" ||
+      path === "/friends" ||
+      path.startsWith("/category/") ||
+      path.startsWith("/tag/")
+    ) {
+      ttl = 3600; // 归档/分类/标签/订阅 1 小时
+    }
     const headers = new Headers(c.res.headers);
-    headers.set("Cache-Control", `public, max-age=60, s-maxage=${ttl}, stale-while-revalidate=600`);
+    headers.set(
+      "Cache-Control",
+      `public, max-age=120, s-maxage=${ttl}, stale-while-revalidate=3600`
+    );
     const resp = new Response(c.res.body, { status: c.res.status, headers });
     c.res = resp.clone();
     if (cache) {
