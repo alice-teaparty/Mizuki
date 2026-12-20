@@ -256,21 +256,18 @@ export async function getPostBySlug(db: D1Database, slug: string): Promise<Post 
 
 export async function getAdjacentPosts(
   db: D1Database,
-  publishedAt: string,
+  _publishedAt: string,
   id: number
 ): Promise<{ prev: { slug: string; title: string } | null; next: { slug: string; title: string } | null }> {
+  // 使用主键 id 索引直接定位前后篇，单次仅读 1 行（避免 published_at OR 条件触发 900+ 行全表扫描）
   const [prev, next] = await Promise.all([
     db
-      .prepare(
-        "SELECT slug, title FROM posts WHERE draft = 0 AND (published_at < ? OR (published_at = ? AND id < ?)) ORDER BY published_at DESC, id DESC LIMIT 1"
-      )
-      .bind(publishedAt, publishedAt, id)
+      .prepare("SELECT slug, title FROM posts WHERE id < ? AND draft = 0 ORDER BY id DESC LIMIT 1")
+      .bind(id)
       .first<{ slug: string; title: string }>(),
     db
-      .prepare(
-        "SELECT slug, title FROM posts WHERE draft = 0 AND (published_at > ? OR (published_at = ? AND id > ?)) ORDER BY published_at ASC, id ASC LIMIT 1"
-      )
-      .bind(publishedAt, publishedAt, id)
+      .prepare("SELECT slug, title FROM posts WHERE id > ? AND draft = 0 ORDER BY id ASC LIMIT 1")
+      .bind(id)
       .first<{ slug: string; title: string }>(),
   ]);
   return { prev: prev || null, next: next || null };

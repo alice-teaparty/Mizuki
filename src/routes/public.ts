@@ -25,8 +25,9 @@ import {
 
 export const publicRoutes = new Hono<{ Bindings: Env }>();
 
-// 屏蔽高频恶意爬虫，防止扫遍 900+ 篇文章耗尽 D1 免费行读取额度
-const BAD_BOT_RE = /Bytespider|GPTBot|ClaudeBot|CCBot|PetalBot|AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|Amazonbot|meta-externalagent/i;
+// 屏蔽高频爬虫与采集脚本（保留常规浏览器与正常访客），防止扫遍 900+ 篇文章耗尽 D1 免费行读取额度
+const BAD_BOT_RE =
+  /Bytespider|GPTBot|ClaudeBot|CCBot|PetalBot|AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|Amazonbot|meta-externalagent|YandexBot|Sogou|360Spider|Baiduspider|Scrapy|python-requests|Go-http-client|HeadlessChrome|PhantomJS|MegaIndex|Barkrowler|ZoominfoBot|Seekport|ImagesiftBot|FacebookBot|Twitterbot|LinkedInBot/i;
 
 publicRoutes.get("/robots.txt", (c) => {
   return c.text(
