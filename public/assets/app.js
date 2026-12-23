@@ -1087,3 +1087,95 @@
     }
   });
 })();
+
+/* ==================== 评论区实时拉取（穿透边缘缓存，手机/电脑秒同步） ==================== */
+(function () {
+  function escHtml(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function avatarHue(name) {
+    var h = 0;
+    for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+    return h;
+  }
+  function refreshLiveComments() {
+    var form = document.getElementById("comment-form");
+    var listEl = document.getElementById("comment-list");
+    if (!form || !listEl) return;
+    var slug = form.getAttribute("data-slug");
+    if (!slug) return;
+    fetch("/api/public/posts/" + encodeURIComponent(slug) + "/comments", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.comments)) return;
+        var comments = data.comments;
+        var titleEl = document.querySelector("#comments .card-title");
+        if (titleEl) titleEl.textContent = "茶会留言 (" + comments.length + ")";
+        if (!comments.length) {
+          listEl.innerHTML = '<div style="color:var(--text-muted);font-size:.88rem;text-align:center;padding:16px">还没有人留言，来做第一个喝茶的客人吧～</div>';
+          return;
+        }
+        var roots = comments.filter(function (c) { return !c.parent_id; });
+        var childrenMap = {};
+        comments.forEach(function (c) {
+          if (c.parent_id) {
+            if (!childrenMap[c.parent_id]) childrenMap[c.parent_id] = [];
+            childrenMap[c.parent_id].push(c);
+          }
+        });
+        function renderItem(c, isReply) {
+          var replies = childrenMap[c.id] || [];
+          var name = c.author_name || "客";
+          var initial = name.trim().slice(0, 1).toUpperCase();
+          var avatar = c.is_admin
+            ? '<img class="comment-avatar comment-avatar-alice" src="' + escHtml(c.author_avatar || "/assets/avatar.webp") + '" alt="爱丽丝" />'
+            : '<div class="comment-avatar" style="--ah:' + avatarHue(name) + '">' + escHtml(initial) + "</div>";
+          var t = String(c.created_at || "").slice(0, 16).replace("T", " ");
+          return (
+            '<div class="comment-item' + (isReply ? " is-reply" : "") + '" id="comment-' + c.id + '">' +
+            '<div class="comment-layout">' + avatar +
+            '<div class="comment-main">' +
+            '<div class="comment-head">' +
+            '<span class="comment-author">' + escHtml(name) + "</span>" +
+            (c.is_admin ? '<span class="alice-badge">爱丽丝本尊 🎀</span>' : "") +
+            '<span class="comment-time">' + escHtml(t) + "</span>" +
+            '<button type="button" class="comment-reply-btn" data-id="' + c.id + '" data-author="' + escHtml(name) + '">回复</button>' +
+            "</div>" +
+            '<div class="comment-body">' + escHtml(c.content) + "</div>" +
+            "</div></div>" +
+            replies.map(function (r) { return renderItem(r, true); }).join("") +
+            "</div>"
+          );
+        }
+        listEl.innerHTML = roots.map(function (c) { return renderItem(c, false); }).join("");
+        listEl.querySelectorAll(".comment-reply-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var pidInput = form.querySelector('input[name="parent_id"]');
+            var hint = document.getElementById("reply-hint");
+            if (pidInput) pidInput.value = btn.getAttribute("data-id") || "";
+            if (hint) {
+              hint.style.display = "flex";
+              var sp = hint.querySelector("span");
+              if (sp) sp.textContent = "正在回复 @" + (btn.getAttribute("data-author") || "");
+            }
+            var ta = form.querySelector("textarea");
+            if (ta) ta.focus();
+          });
+        });
+      })
+      .catch(function () {});
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    refreshLiveComments();
+    var main = document.getElementById("pjax-main");
+    if (main) {
+      new MutationObserver(function () {
+        refreshLiveComments();
+      }).observe(main, { childList: true });
+    }
+  });
+})();

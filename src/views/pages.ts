@@ -243,7 +243,7 @@ export function renderPostDetailPage(opts: {
             <button type="submit" class="btn btn-primary">${ICONS.message(15)} 发送留言</button>
           </div>
         </form>
-        <div>
+        <div id="comment-list">
           ${roots.length ? roots.map((c) => renderComment(c)).join("") : '<div style="color:var(--text-muted);font-size:.88rem;text-align:center;padding:16px">还没有人留言，来做第一个喝茶的客人吧～</div>'}
         </div>
       </section>`

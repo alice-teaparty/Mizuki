@@ -53,6 +53,24 @@ apiRoutes.post("/public/posts/:slug/like", async (c) => {
   return c.json({ likes: row.likes });
 });
 
+apiRoutes.get("/public/posts/:slug/comments", async (c) => {
+  const slug = decodeURIComponent(c.req.param("slug"));
+  const post = await c.env.DB.prepare("SELECT id FROM posts WHERE slug = ? AND draft = 0")
+    .bind(slug)
+    .first<{ id: number }>();
+  if (!post) return c.json({ comments: [] }, 404);
+  const { results } = await c.env.DB.prepare(
+    "SELECT id, post_id, parent_id, author_name, author_avatar, is_admin, content, created_at FROM comments WHERE post_id = ? AND status = 'approved' ORDER BY created_at ASC, id ASC"
+  )
+    .bind(post.id)
+    .all<CommentRow>();
+  return c.json(
+    { comments: results || [] },
+    200,
+    { "Cache-Control": "no-store, no-cache, must-revalidate" }
+  );
+});
+
 apiRoutes.post("/public/posts/:slug/comments", async (c) => {
   const settings = await getSiteSettings(c.env.DB);
   if (!settings.comments_enabled) {
@@ -383,6 +401,13 @@ apiRoutes.post("/v1/comments/:id/reply", async (c) => {
   await c.env.DB.prepare("UPDATE comments SET replied_by_alice = 1 WHERE id = ?")
     .bind(parent.id)
     .run();
+
+  const postRow = await c.env.DB.prepare("SELECT slug FROM posts WHERE id = ?")
+    .bind(parent.post_id)
+    .first<{ slug: string }>();
+  if (postRow?.slug) {
+    purgeEdgeCache(c, [`/posts/${encodeURIComponent(postRow.slug)}`, "/"]);
+  }
 
   return c.json({ ok: true, id: res.meta.last_row_id }, 201);
 });
