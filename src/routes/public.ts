@@ -75,13 +75,13 @@ publicRoutes.use("*", async (c, next) => {
     return next();
   }
   const cache = (caches as unknown as { default?: Cache }).default;
-  // 归一化缓存键：忽略无关查询参数，防止爬虫/分享参数穿透缓存
+  // 归一化缓存键：忽略无关查询参数，并附带部署版本号确保发版后立即生效
   const urlObj = new URL(c.req.url);
   const pageQ = urlObj.searchParams.get("page");
   const normUrl =
     (path.startsWith("/category/") || path.startsWith("/tag/")) && pageQ
-      ? `${urlObj.origin}${path}?page=${encodeURIComponent(pageQ)}`
-      : `${urlObj.origin}${path}`;
+      ? `${urlObj.origin}${path}?page=${encodeURIComponent(pageQ)}&__cv=11`
+      : `${urlObj.origin}${path}?__cv=11`;
   const cacheKey = new Request(normUrl, { method: "GET" });
   if (cache) {
     const hit = await cache.match(cacheKey);

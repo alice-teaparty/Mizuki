@@ -589,8 +589,9 @@
       lyrics = [];
       if (lrcEl) { lrcEl.textContent = ""; lrcEl.classList.remove("has-lrc"); }
       if (!lrcUrl || !/^https?:\/\//i.test(lrcUrl)) return;
+      const safeUrl = lrcUrl.replace(/^http:\/\//i, "https://");
       try {
-        const r = await fetch(lrcUrl);
+        const r = await fetch(safeUrl);
         if (!r.ok) return;
         const txt = await r.text();
         lyrics = parseLrc(txt);

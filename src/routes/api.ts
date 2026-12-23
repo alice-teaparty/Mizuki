@@ -19,9 +19,10 @@ function purgeEdgeCache(c: any, paths: string[]) {
   const cache = (caches as unknown as { default?: Cache }).default;
   if (!cache) return;
   const origin = new URL(c.req.url).origin;
-  const tasks = Array.from(new Set(paths)).map((p) =>
-    cache.delete(new Request(`${origin}${p}`, { method: "GET" })).catch(() => false)
-  );
+  const tasks = Array.from(new Set(paths)).map((p) => {
+    const sep = p.includes("?") ? "&" : "?";
+    return cache.delete(new Request(`${origin}${p}${sep}__cv=11`, { method: "GET" })).catch(() => false);
+  });
   if (c.executionCtx?.waitUntil) {
     c.executionCtx.waitUntil(Promise.all(tasks));
   }

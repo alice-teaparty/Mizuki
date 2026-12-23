@@ -299,7 +299,7 @@ export function renderLayout(opts: LayoutOptions): string {
   ${musicHtml}
 
   <script>window.__ALICE_CFG__=${clientCfg};</script>
-  <script src="/assets/app.js?v=10"></script>
+  <script src="/assets/app.js?v=11"></script>
 </body>
 </html>`;
 }
