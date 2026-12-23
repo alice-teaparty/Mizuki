@@ -21,6 +21,17 @@ function formatDateTime(d: string): string {
   return s.slice(0, 10);
 }
 
+function formatUtcToCst(d: string): string {
+  const s = (d || "").trim();
+  if (!s) return "";
+  const iso = s.includes("T") ? s : s.replace(" ", "T");
+  const withZ = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso) ? iso : `${iso}Z`;
+  const ms = Date.parse(withZ);
+  if (Number.isNaN(ms)) return s.slice(0, 16).replace("T", " ");
+  const cst = new Date(ms + 8 * 3600 * 1000);
+  return cst.toISOString().slice(0, 16).replace("T", " ");
+}
+
 function avatarHue(name: string): number {
   let h = 0;
   for (let i = 0; i < name.length; i++) {
@@ -203,7 +214,7 @@ export function renderPostDetailPage(opts: {
           <div class="comment-head">
             <span class="comment-author">${escapeHtml(c.author_name)}</span>
             ${c.is_admin ? '<span class="alice-badge">爱丽丝本尊 🎀</span>' : ""}
-            <span class="comment-time">${escapeHtml(c.created_at.slice(0, 16).replace("T", " "))}</span>
+            <span class="comment-time">${escapeHtml(formatUtcToCst(c.created_at))}</span>
             ${
               opts.commentsEnabled
                 ? `<button type="button" class="comment-reply-btn" data-id="${c.id}" data-author="${escapeHtml(c.author_name)}">回复</button>`

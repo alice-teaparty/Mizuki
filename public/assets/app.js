@@ -1135,7 +1135,10 @@
           var avatar = c.is_admin
             ? '<img class="comment-avatar comment-avatar-alice" src="' + escHtml(c.author_avatar || "/assets/avatar.webp") + '" alt="爱丽丝" />'
             : '<div class="comment-avatar" style="--ah:' + avatarHue(name) + '">' + escHtml(initial) + "</div>";
-          var t = String(c.created_at || "").slice(0, 16).replace("T", " ");
+          var rawT = String(c.created_at || "").trim();
+          var isoT = rawT.indexOf("T") >= 0 ? rawT : rawT.replace(" ", "T");
+          var msT = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(isoT) ? isoT : isoT + "Z");
+          var t = isNaN(msT) ? rawT.slice(0, 16).replace("T", " ") : new Date(msT + 8 * 3600 * 1000).toISOString().slice(0, 16).replace("T", " ");
           return (
             '<div class="comment-item' + (isReply ? " is-reply" : "") + '" id="comment-' + c.id + '">' +
             '<div class="comment-layout">' + avatar +
