@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "alice-blog-worker",
-  "main": "dist/worker.js",
+  "main": "dist/_worker.js",
   "compatibility_date": "2026-12-17",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {

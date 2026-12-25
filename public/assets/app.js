@@ -1,6 +1,22 @@
+// Private browsing and embedded views may not have Web Storage.
+const teaStore = (() => {
+  const memory = new Map();
+  return {
+    getItem(key){ if(memory.has(key)) return memory.get(key); try { return localStorage.getItem(key); } catch { return null; } },
+    setItem(key,value){ memory.set(key,String(value)); try { localStorage.setItem(key,String(value)); } catch {} },
+    removeItem(key){ memory.set(key,null); try { localStorage.removeItem(key); } catch {} }
+  };
+})();
 (() => {
   const cfg = window.__ALICE_CFG__ || {};
 
+  function notice(message, error=false) {
+    const el=document.getElementById('tea-notice');
+    if(!el) return;
+    clearTimeout(el.timer);
+    el.textContent=message;el.hidden=false;el.classList.toggle('failure',error);
+    el.timer=setTimeout(()=>{el.hidden=true;}, error?6000:3000);
+  }
   function escapeHtml(s) {
     return String(s ?? "").replace(/[&<>"']/g, (c) => ({
       "&": "&amp;",
@@ -12,116 +28,90 @@
   }
 
   // 1. 主题色与暗黑模式持久化
-  const savedHue = localStorage.getItem("alice_hue");
-  if (savedHue) document.documentElement.style.setProperty("--hue", savedHue);
-  const savedDark = localStorage.getItem("alice_dark");
-  if (savedDark === "1" || (savedDark === null && matchMedia("(prefers-color-scheme: dark)").matches)) {
-    document.documentElement.classList.add("dark");
-  }
-
   function initThemeControls() {
-    const darkBtn = document.getElementById("btn-dark");
-    const hueBtn = document.getElementById("btn-hue");
-    const huePop = document.getElementById("hue-popover");
-    const hueSlider = document.getElementById("hue-slider");
-    const hueVal = document.getElementById("hue-val");
-    const menuBtn = document.getElementById("btn-menu");
-    const navLinks = document.getElementById("nav-links");
-
-    if (darkBtn) {
-      darkBtn.onclick = () => {
-        const isDark = document.documentElement.classList.toggle("dark");
-        localStorage.setItem("alice_dark", isDark ? "1" : "0");
-      };
+    const $ = id => document.getElementById(id);
+    const root = document.documentElement;
+    const scheme = matchMedia('(prefers-color-scheme: dark)');
+    const darkBtn = $('btn-dark'), hueBtn = $('btn-hue'), huePop = $('hue-popover');
+    const hueSlider = $('hue-slider'), menuBtn = $('btn-menu'), navLinks = $('nav-links');
+    const isNight = () => root.classList.contains('dark');
+    const key = () => isNight() ? 'alice_night_hue' : 'alice_hue';
+    const dots = document.querySelectorAll('.hue-dot');
+    const setHue = (value, remember = true) => {
+      const hue = Math.min(360, Math.max(0, Math.round(Number(value))));
+      if (!Number.isFinite(hue)) return;
+      root.style.setProperty('--hue', String(hue));
+      if (remember) teaStore.setItem(key(), hue);
+      hueSlider.value = String(hue);
+      $('hue-val').textContent = hue + '°';
+      dots.forEach(dot => dot.setAttribute('aria-pressed', String(+dot.dataset.hue === hue)));
+      window.dispatchEvent(new Event('tea:palette'));
+    };
+    let modeReady = false;
+    const applyMode = () => {
+      const saved = teaStore.getItem('alice_dark');
+      const automatic = saved !== '0' && saved !== '1';
+      const night = automatic ? scheme.matches : saved === '1';
+      root.classList.toggle('dark', night);
+      root.classList.toggle('auto-mode', automatic);
+      darkBtn.setAttribute('aria-pressed', String(night));
+      darkBtn.title = night ? '切换到白天' : '切换到夜间';
+      darkBtn.setAttribute('aria-label', darkBtn.title);
+      $('theme-auto').setAttribute('aria-pressed', String(automatic));
+      $('hue-title').textContent = night ? '月夜茶会色相' : '爱丽丝茶会色相';
+      const stored = teaStore.getItem(key());
+      setHue(/^\d{1,3}$/.test(stored ?? '') ? stored : night ? 18 : cfg.themeHue ?? 265, false);
+      if (modeReady) window.dispatchEvent(new Event('tea:theme'));
+      modeReady = true;
+    };
+    darkBtn.onclick = () => { teaStore.setItem('alice_dark', isNight() ? '0' : '1'); applyMode(); };
+    $('theme-auto').onclick = () => {
+      if (root.classList.contains('auto-mode')) teaStore.setItem('alice_dark', isNight() ? '1' : '0');
+      else teaStore.removeItem('alice_dark');
+      applyMode();
+    };
+    $('hue-reset').onclick = () => { teaStore.removeItem(key()); applyMode(); };
+    hueSlider.oninput = () => setHue(hueSlider.value);
+    for (const dot of dots) {
+      dot.setAttribute('aria-label', dot.title);
+      dot.onclick = () => setHue(dot.dataset.hue);
     }
+    window.addEventListener('tea:default-hue', applyMode);
+    scheme.addEventListener('change', () => { if (root.classList.contains('auto-mode')) applyMode(); });
+    applyMode();
     if (hueBtn && huePop) {
       hueBtn.onclick = (e) => {
         e.stopPropagation();
-        huePop.classList.toggle("open");
+        navLinks?.classList.remove('mobile-open');menuBtn?.setAttribute('aria-expanded','false');
+        hueBtn.setAttribute("aria-expanded",String(huePop.classList.toggle("open")));
       };
       document.addEventListener("click", (e) => {
-        if (!huePop.contains(e.target) && !hueBtn.contains(e.target)) huePop.classList.remove("open");
+        if (!huePop.contains(e.target) && !hueBtn.contains(e.target)) { huePop.classList.remove("open"); hueBtn.setAttribute("aria-expanded","false"); }
       });
     }
-    const setHue = (v) => {
-      document.documentElement.style.setProperty("--hue", String(v));
-      localStorage.setItem("alice_hue", String(v));
-      if (hueSlider) hueSlider.value = String(v);
-      if (hueVal) hueVal.textContent = String(v) + "°";
-    };
-    if (hueSlider) {
-      const cur = savedHue || cfg.themeHue || 265;
-      hueSlider.value = String(cur);
-      if (hueVal) hueVal.textContent = String(cur) + "°";
-      hueSlider.oninput = () => setHue(hueSlider.value);
-    }
-    document.querySelectorAll(".hue-dot").forEach((dot) => {
-      dot.onclick = () => setHue(dot.dataset.hue);
-    });
     if (menuBtn && navLinks) {
-      menuBtn.onclick = () => navLinks.classList.toggle("mobile-open");
-    }
-  }
-
-  // 2. Hero 轮播 + 打字机（支持 PJAX 切换副标题时平滑重启动画）
-  let heroTimer = null;
-  let typeTimer = null;
-
-  function startTypewriter(lines) {
-    clearTimeout(typeTimer);
-    const heroEl = document.getElementById("pjax-hero");
-    if (heroEl && heroEl.getAttribute("data-home-fx") === "1") return;
-    const subEl = document.getElementById("hero-subtitle");
-    if (!subEl || !Array.isArray(lines) || !lines.length) return;
-    if (lines.length === 1) {
-      subEl.textContent = lines[0];
-      return;
-    }
-    let li = 0, ci = 0, del = false;
-    const tick = () => {
-      const text = lines[li] || "";
-      if (!del) {
-        ci++;
-        subEl.textContent = text.slice(0, ci);
-        if (ci >= text.length) {
-          del = true;
-          typeTimer = setTimeout(tick, 2200);
-          return;
-        }
-        typeTimer = setTimeout(tick, 85);
-      } else {
-        ci--;
-        subEl.textContent = text.slice(0, ci);
-        if (ci <= 0) {
-          del = false;
-          li = (li + 1) % lines.length;
-          typeTimer = setTimeout(tick, 400);
-          return;
-        }
-        typeTimer = setTimeout(tick, 42);
-      }
-    };
-    tick();
-  }
-
-  function initHero() {
-    clearInterval(heroTimer);
-    const slides = document.querySelectorAll(".hero-slide");
-    if (window.innerWidth <= 768 && Array.isArray(cfg.mobileBanners) && cfg.mobileBanners.length) {
-      slides.forEach((el, idx) => {
-        const mUrl = cfg.mobileBanners[idx % cfg.mobileBanners.length];
-        if (mUrl) el.style.backgroundImage = `url('${mUrl}')`;
+      const closeMenu = () => {navLinks.classList.remove('mobile-open');menuBtn.setAttribute('aria-expanded','false');};
+      menuBtn.onclick = () => {
+        const open=navLinks.classList.toggle('mobile-open');
+        menuBtn.setAttribute('aria-expanded',String(open));
+        if(open) navLinks.querySelector('a')?.focus({preventScroll:true});
+      };
+      document.addEventListener('click',event=>{
+        if(!menuBtn.contains(event.target)&&(!navLinks.contains(event.target)||event.target.closest('a')))closeMenu();
+      });
+      document.addEventListener('focusin',event=>{
+        if(!menuBtn.contains(event.target)&&!navLinks.contains(event.target))closeMenu();
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        if(navLinks.classList.contains('mobile-open'))menuBtn.focus();
+        if(huePop?.classList.contains('open'))hueBtn?.focus();
+        navLinks.classList.remove('mobile-open');
+        menuBtn.setAttribute('aria-expanded','false');
+        huePop?.classList.remove('open');
+        hueBtn?.setAttribute('aria-expanded','false');
       });
     }
-    if (slides.length > 1) {
-      let idx = 0;
-      heroTimer = setInterval(() => {
-        slides[idx]?.classList.remove("active");
-        idx = (idx + 1) % slides.length;
-        slides[idx]?.classList.add("active");
-      }, 4800);
-    }
-    startTypewriter(cfg.subtitles || []);
   }
 
   // 3. 阅读进度条 + TOC ScrollSpy
@@ -153,18 +143,40 @@
     const resBox = document.getElementById("search-results");
     if (!modal || !openBtn || !input || !resBox) return;
 
-    const open = () => { modal.classList.add("open"); setTimeout(() => input.focus(), 50); };
-    const close = () => modal.classList.remove("open");
+    let lastFocus, debounce, pending;
+    function open(){
+      if(!modal.classList.contains('open')) lastFocus=document.activeElement;
+      modal.classList.add('open');
+      document.body.classList.add('overlay-open');input.focus();
+      if(input.value.trim()) input.oninput();
+    }
+    function close(){
+      if(!modal.classList.contains('open'))return;
+      clearTimeout(debounce);pending?.abort();modal.classList.remove('open');
+      document.body.classList.remove('overlay-open');
+      (lastFocus && lastFocus!==document.body && lastFocus.isConnected ? lastFocus : openBtn).focus({preventScroll:true});
+    }
     openBtn.onclick = open;
-    modal.onclick = (e) => { if (e.target === modal) close(); };
-    document.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); open(); }
-      if (e.key === "Escape") close();
-    });
-
-    let debounce = null;
+    modal.querySelector('.search-close').onclick = close;
+    modal.onclick = e => { if(e.target===modal)close(); };
+    window.addEventListener('tea:page',close);
+    document.addEventListener('keydown',e=>{
+      if(e.isComposing)return;
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('#lightbox.open')){e.preventDefault();open();return;}
+      if(!modal.classList.contains('open'))return;
+      if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();return;}
+      const hits=Array.from(resBox.querySelectorAll('.search-hit'));
+      if(e.key==='Enter'&&e.target===input){ e.preventDefault();hits[0]?.click();return; }
+      const options=e.key==='Tab'?[...modal.querySelectorAll('button,input,.search-hit')]:[input,...hits];
+      if(['Tab','ArrowDown','ArrowUp'].includes(e.key)){
+        e.preventDefault();const delta=e.key==='ArrowUp'||(e.key==='Tab'&&e.shiftKey)?-1:1;
+        options[(options.indexOf(document.activeElement)+delta+options.length)%options.length]?.focus();
+      }
+    },true);
     input.oninput = () => {
-      clearTimeout(debounce);
+      clearTimeout(debounce);pending?.abort();
+      const request = pending = new AbortController();
+      resBox.textContent='搜索中…';
       const q = input.value.trim();
       if (!q) {
         resBox.innerHTML = '<div style="color:var(--text-muted);font-size:.86rem;padding:8px">输入关键词搜索全站文章…</div>';
@@ -173,8 +185,13 @@
       debounce = setTimeout(async () => {
         resBox.innerHTML = '<div style="color:var(--text-muted);font-size:.86rem;padding:8px">搜索中…</div>';
         try {
-          const r = await fetch(`/api/public/search?q=${encodeURIComponent(q)}`);
+          const r = await fetch(`/api/public/search?q=${encodeURIComponent(q)}`,{signal:request.signal});
           const d = await r.json();
+          if (request.signal.aborted || q !== input.value.trim()) return;
+          if (!r.ok) {
+            resBox.textContent = d.error || '搜索暂时不可用，请稍后重试。';
+            return;
+          }
           if (!d.posts || !d.posts.length) {
             resBox.innerHTML = '<div style="color:var(--text-muted);font-size:.86rem;padding:8px">没有找到相关文章</div>';
             return;
@@ -188,6 +205,7 @@
           `).join("");
           resBox.querySelectorAll("a").forEach((a) => a.addEventListener("click", close));
         } catch {
+          if(request.signal.aborted)return;
           resBox.innerHTML = '<div style="color:#ef4444;font-size:.86rem;padding:8px">搜索请求失败</div>';
         }
       }, 240);
@@ -208,31 +226,46 @@
     const closeBtn = document.getElementById("lb-close");
     if (!lb || !lbImg) return;
 
+    let opener;
     const showAt = (idx) => {
       if (!galleryItems.length) return;
       galleryIdx = (idx + galleryItems.length) % galleryItems.length;
       const item = galleryItems[galleryIdx];
-      lbImg.src = item.src;
+      lbImg.src = item.src;lbImg.alt=item.caption||"文章配图";
       if (lbCap) lbCap.textContent = item.caption || "";
       if (lbCnt) lbCnt.textContent = galleryItems.length > 1 ? `${galleryIdx + 1} / ${galleryItems.length}` : "";
       const multi = galleryItems.length > 1;
       prevBtn?.classList.toggle("hidden", !multi);
       nextBtn?.classList.toggle("hidden", !multi);
-      lb.classList.add("open");
+      if(!lb.classList.contains('open')) {
+        opener=document.activeElement;
+        lb.classList.add('open');document.body.classList.add('overlay-open');closeBtn?.focus();
+      }
     };
     window.__openGalleryAt = showAt;
 
-    const close = () => lb.classList.remove("open");
+    const close = () => {
+      if(!lb.classList.contains('open'))return;
+      lb.classList.remove('open');document.body.classList.remove('overlay-open');
+      if(opener?.isConnected)opener.focus({preventScroll:true});
+    };
+    window.addEventListener('tea:page',close);
     closeBtn && (closeBtn.onclick = close);
     prevBtn && (prevBtn.onclick = (e) => { e.stopPropagation(); showAt(galleryIdx - 1); });
     nextBtn && (nextBtn.onclick = (e) => { e.stopPropagation(); showAt(galleryIdx + 1); });
     lb.onclick = (e) => { if (e.target === lb) close(); };
     document.addEventListener("keydown", (e) => {
       if (!lb.classList.contains("open")) return;
-      if (e.key === "Escape") close();
+      if (e.key === "Escape") {e.preventDefault();e.stopImmediatePropagation();close();}
+      else if (e.key === "Tab") {
+        e.preventDefault();
+        const buttons = Array.from(lb.querySelectorAll('button:not(.hidden):not(:disabled)'));
+        const i = buttons.indexOf(document.activeElement);
+        buttons[(i + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
+      }
       else if (e.key === "ArrowLeft") showAt(galleryIdx - 1);
       else if (e.key === "ArrowRight") showAt(galleryIdx + 1);
-    });
+    },true);
   }
 
   // 6. 零依赖轻量代码语法高亮
@@ -275,7 +308,7 @@
     document.querySelectorAll("[data-copy-code]").forEach((btn) => {
       btn.onclick = async () => {
         const code = btn.closest(".code-block")?.querySelector("code")?.textContent || "";
-        await navigator.clipboard.writeText(code);
+        try { await navigator.clipboard.writeText(code); } catch { notice('复制失败，请选中代码手动复制。',true);return; }
         const old = btn.textContent;
         btn.textContent = "已复制 ✓";
         setTimeout(() => (btn.textContent = old), 1500);
@@ -289,7 +322,9 @@
       return { src: img.src, caption: figCap || img.alt || "" };
     });
     imgs.forEach((img, idx) => {
-      img.onclick = () => window.__openGalleryAt?.(idx);
+      img.tabIndex=0;img.setAttribute('role','button');img.setAttribute('aria-label','放大图片 '+(img.alt||idx+1));
+      img.onclick = () => {img.focus({preventScroll:true});window.__openGalleryAt?.(idx);};
+      img.onkeydown = event => { if(event.key==='Enter'||event.key===' '){event.preventDefault();img.click();} };
     });
 
     // 归档页即时过滤
@@ -329,17 +364,22 @@
     const likeBtn = document.getElementById("btn-like");
     if (likeBtn) {
       const slug = likeBtn.dataset.slug;
-      if (localStorage.getItem("liked_" + slug)) likeBtn.classList.add("btn-primary");
-      likeBtn.onclick = async () => {
-        if (localStorage.getItem("liked_" + slug)) return;
-        const r = await fetch(`/api/public/posts/${encodeURIComponent(slug)}/like`, { method: "POST" });
-        if (r.ok) {
+      const mark=()=>{likeBtn.classList.add('btn-primary');likeBtn.setAttribute('aria-pressed','true');likeBtn.disabled=true;};
+      if(teaStore.getItem('liked_'+slug))mark();
+      likeBtn.onclick=async()=>{
+        if(likeBtn.disabled || teaStore.getItem('liked_'+slug))return;
+        likeBtn.disabled=true;
+        try {
+          const r=await fetch(`/api/public/posts/${encodeURIComponent(slug)}/like`,{method:'POST'});
           const d = await r.json();
-          localStorage.setItem("liked_" + slug, "1");
-          const cnt = likeBtn.querySelector(".like-count");
-          if (cnt) cnt.textContent = String(d.likes);
-          likeBtn.classList.add("btn-primary");
-        }
+          if (!r.ok) {
+            likeBtn.disabled=false;
+            if (likeBtn.isConnected) notice(d.error || '未能送出喜欢，请稍后重试。',true);
+            return;
+          }
+          teaStore.setItem('liked_'+slug,'1');mark();
+          const count=likeBtn.querySelector('.like-count');if(count)count.textContent=String(d.likes);
+        }catch{likeBtn.disabled=false;if(likeBtn.isConnected)notice('未能送出喜欢，请稍后重试。',true);}
       };
     }
 
@@ -347,7 +387,7 @@
     const shareBtn = document.getElementById("btn-share");
     if (shareBtn) {
       shareBtn.onclick = async () => {
-        await navigator.clipboard.writeText(window.location.href);
+        try {await navigator.clipboard.writeText(window.location.href);} catch {notice('复制失败，请从地址栏复制链接。',true);return;}
         const old = shareBtn.innerHTML;
         shareBtn.textContent = "链接已复制 ✓";
         setTimeout(() => (shareBtn.innerHTML = old), 1500);
@@ -360,8 +400,8 @@
       const nameInput = cForm.querySelector('input[name="author_name"]');
       const emailInput = cForm.querySelector('input[name="author_email"]');
       const textArea = cForm.querySelector('textarea[name="content"]');
-      if (nameInput && !nameInput.value) nameInput.value = localStorage.getItem("alice_cmt_name") || "";
-      if (emailInput && !emailInput.value) emailInput.value = localStorage.getItem("alice_cmt_email") || "";
+      if (nameInput && !nameInput.value) nameInput.value = teaStore.getItem("alice_cmt_name") || "";
+      if (emailInput && !emailInput.value) emailInput.value = teaStore.getItem("alice_cmt_email") || "";
 
       cForm.querySelectorAll("[data-insert-emoji]").forEach((btn) => {
         btn.onclick = () => {
@@ -399,9 +439,10 @@
         const fd = new FormData(cForm);
         const aName = String(fd.get("author_name") || "").trim();
         const aEmail = String(fd.get("author_email") || "").trim();
-        if (aName) localStorage.setItem("alice_cmt_name", aName);
-        if (aEmail) localStorage.setItem("alice_cmt_email", aEmail);
+        if (aName) teaStore.setItem("alice_cmt_name", aName);
+        teaStore.setItem("alice_cmt_email", aEmail);
         const submitBtn = cForm.querySelector('button[type="submit"]');
+        if (submitBtn?.disabled) return;
         if (submitBtn) submitBtn.disabled = true;
         try {
           const r = await fetch(`/api/public/posts/${encodeURIComponent(cForm.dataset.slug)}/comments`, {
@@ -416,10 +457,19 @@
           });
           const d = await r.json();
           if (!r.ok) {
-            alert(d.error || "评论提交失败");
+            if(cForm.isConnected)notice(d.error || "评论提交失败",true);
           } else {
-            await navigatePjax(window.location.href, false);
+            if(!cForm.isConnected)return;
+            notice(d.duplicate?'留言已收到，无需重复提交。':'留言已送达。');
+            if(textArea.value===fd.get('content'))textArea.value='';
+            const pid = cForm.querySelector('[name="parent_id"]');
+            if (pid) pid.value = '';
+            const hint = document.getElementById('reply-hint');
+            if (hint) hint.style.display = 'none';
+            window.dispatchEvent(new Event('tea:comments'));
           }
+        } catch {
+          if(cForm.isConnected)notice('留言未确认送达，内容已保留。请稍后重试。',true);
         } finally {
           if (submitBtn) submitBtn.disabled = false;
         }
@@ -435,66 +485,90 @@
     bar.style.width = pct + "%";
   }
 
+  let navigation;
+  if('scrollRestoration' in history)history.scrollRestoration='manual';
+  const savePosition=()=>history.replaceState({...history.state,teaY:scrollY},'');
+  let scrollTimer;
+  addEventListener('scroll',()=>{
+    clearTimeout(scrollTimer);
+    scrollTimer=setTimeout(()=>{if(currentPage===location.pathname+location.search)savePosition();},130);
+  },{passive:true});
+  let currentPage = location.pathname + location.search;
   async function navigatePjax(url, push = true) {
+    clearTimeout(scrollTimer);
+    const restored=push?null:history.state?.teaY;
+    navigation?.abort();
+    const controller = navigation = new AbortController();
     setPjaxBar(68, true);
     try {
-      const resp = await fetch(url, { headers: { "X-PJAX": "1" } });
-      if (!resp.ok) { window.location.href = url; return; }
-      const finalUrl = resp.url || url;
-      const html = await resp.text();
-      const doc = new DOMParser().parseFromString(html, "text/html");
-      const newMain = doc.getElementById("pjax-main");
-      const curMain = document.getElementById("pjax-main");
-      if (!newMain || !curMain) { window.location.href = finalUrl; return; }
-
-      // 1) 主内容替换 + 轻柔入场动画
-      curMain.classList.remove("pjax-enter");
-      curMain.innerHTML = newMain.innerHTML;
-      void curMain.offsetWidth;
-      curMain.classList.add("pjax-enter");
-
-      // 2) 同步侧边栏扩展区（文章目录 TOC）
-      const newExtra = doc.getElementById("pjax-sidebar-extra");
-      const curExtra = document.getElementById("pjax-sidebar-extra");
-      if (newExtra && curExtra) curExtra.innerHTML = newExtra.innerHTML;
-
-      // 3) 同步 Hero 高度、标题与打字机副标题
-      const newHero = doc.getElementById("pjax-hero");
-      const curHero = document.getElementById("pjax-hero");
-      if (newHero && curHero) {
-        curHero.classList.toggle("hero-compact", newHero.dataset.compact === "1");
-        const titleEl = document.getElementById("hero-title");
-        if (titleEl) titleEl.textContent = newHero.dataset.title || "";
-        try {
-          const subs = JSON.parse(newHero.dataset.subtitles || "[]");
-          startTypewriter(subs);
-        } catch {}
+      const resp = await fetch(url, { headers: { "X-PJAX": "1" }, signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (resp.status >= 500 && push) {
+        // Do not throw away the current page or retry a failed navigation twice.
+        const mode = resp.headers.get('X-Tea-Mode');
+        const hint = mode === 'unavailable'
+          ? new DOMParser().parseFromString(await resp.text(), 'text/html').querySelector('main p')?.textContent
+          : '';
+        if (!controller.signal.aborted) notice(hint || '暂时无法打开下一页，已保留当前阅读位置。',true);
+        return;
       }
-
+      if (!resp.ok) { location.assign(url); return; }
+      const doc = new DOMParser().parseFromString(await resp.text(), "text/html");
+      if (controller.signal.aborted) return;
+      const finalUrl = new URL(resp.url || url, location.href);
+      if (new URL(url, location.href).hash) finalUrl.hash = new URL(url, location.href).hash;
+      if (!doc.getElementById("reading-room") || !!doc.getElementById('shelf-status') !== !!document.getElementById('shelf-status') || doc.querySelector('script[src*="/assets/app.js"]')?.src !== document.querySelector('script[src*="/assets/app.js"]')?.src) {
+        location.assign(finalUrl); return;
+      }
+      if(push)savePosition();
+      const head = 'link[rel="canonical"],meta[name="description"],meta[property^="og:"],meta[name^="twitter:"],#alice-custom-css';
+      document.head.querySelectorAll(head).forEach(x => x.remove());
+      document.head.append(...doc.head.querySelectorAll(head));
       document.title = doc.title;
-      if (push) history.pushState({}, "", finalUrl);
-      window.scrollTo({ top: 0, behavior: "instant" });
-      const rbar = document.getElementById("read-progress");
-      if (rbar) rbar.style.width = "0%";
-
-      const pathname = new URL(finalUrl).pathname;
-      document.querySelectorAll(".nav-link").forEach((a) => {
-        const href = a.getAttribute("href") || "";
-        a.classList.toggle("active", href === pathname || (href === "/" && pathname.startsWith("/page/")));
-      });
-      document.getElementById("nav-links")?.classList.remove("mobile-open");
+      document.body.classList.toggle('is-article-page', doc.body.classList.contains('is-article-page'));
+      for (const selector of ['#pjax-hero','#reading-room','.footer']) {
+        const fresh = doc.querySelector(selector);
+        if (fresh) document.querySelector(selector)?.replaceWith(fresh);
+      }
+      for (const selector of ['#nav-links','.brand']) {
+        const old = document.querySelector(selector), fresh = doc.querySelector(selector);
+        if (old && fresh) old.replaceChildren(...fresh.childNodes);
+      }
+      const defaultHue = doc.getElementById('hue-slider')?.getAttribute('value');
+      if(defaultHue != null && String(cfg.themeHue) !== defaultHue){
+        cfg.themeHue = +defaultHue;
+        window.dispatchEvent(new Event('tea:default-hue'));
+      }
+      if (push) history.pushState({teaY:0}, "", finalUrl);
+      currentPage = finalUrl.pathname + finalUrl.search;
+      document.getElementById('nav-links')?.classList.remove('mobile-open');
+      document.getElementById('btn-menu')?.setAttribute('aria-expanded','false');
+      document.getElementById('hue-popover')?.classList.remove('open');
+      document.getElementById('btn-hue')?.setAttribute('aria-expanded','false');
+      document.getElementById('pjax-main')?.classList.add('pjax-enter');
       bindPageInteractions();
-    } catch {
-      window.location.href = url;
+      window.dispatchEvent(new Event('tea:page'));
+      const target = finalUrl.hash && document.getElementById(decodeURIComponent(finalUrl.hash.slice(1)));
+      if (typeof restored === "number") window.scrollTo({top:restored,behavior:"instant"});
+      else if (target) target.scrollIntoView();
+      else window.scrollTo({ top: 0, behavior: 'instant' });
+      document.getElementById('pjax-main')?.focus({preventScroll:true});
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        if (push) notice('网络连接中断，已保留当前页面。请稍后重试。',true);
+        else location.assign(url);
+      }
     } finally {
-      setPjaxBar(100, true);
-      setTimeout(() => setPjaxBar(0, false), 220);
+      if (!controller.signal.aborted) {
+        setPjaxBar(100, true);
+        setTimeout(() => { if (!controller.signal.aborted) setPjaxBar(0, false); }, 220);
+      }
     }
   }
 
   document.addEventListener("click", (e) => {
     const a = e.target.closest("a");
-    if (!a) return;
+    if (!a || e.defaultPrevented || a.hasAttribute("download") || e.button !== 0) return;
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === "_blank") return;
     const href = a.getAttribute("href") || "";
     if (!href || href.startsWith("#") || href.startsWith("/admin") || href.startsWith("/rss") || href.startsWith("/atom")) return;
@@ -505,7 +579,14 @@
       navigatePjax(u.href, true);
     } catch {}
   });
-  window.addEventListener("popstate", () => navigatePjax(window.location.href, false));
+  window.addEventListener("popstate", () => {
+    if (currentPage !== location.pathname + location.search) navigatePjax(location.href, false);
+    else {
+      navigation?.abort();setPjaxBar(0,false);
+      if (history.state?.teaY!=null) window.scrollTo({top:history.state.teaY,behavior:'instant'});
+      else if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+    }
+  });
 
   // 9. 持久化音乐播放器（多源容灾 + 同步歌词 + 列表/随机/单曲循环模式）
   function parseLrc(text) {
@@ -539,7 +620,7 @@
     let tracks = [];
     let current = 0;
     let lyrics = [];
-    let playMode = localStorage.getItem("alice_mp_mode") || "list"; // list | shuffle | single
+    let playMode = teaStore.getItem("alice_mp_mode") || "list"; // list | shuffle | single
 
     const coverEl = document.getElementById("mp-cover");
     const titleEl = document.getElementById("mp-title");
@@ -580,7 +661,7 @@
     if (modeBtn) {
       modeBtn.onclick = () => {
         playMode = playMode === "list" ? "shuffle" : playMode === "shuffle" ? "single" : "list";
-        localStorage.setItem("alice_mp_mode", playMode);
+        teaStore.setItem("alice_mp_mode", playMode);
         syncModeUi();
       };
     }
@@ -690,7 +771,7 @@
       }
     }
 
-    (async () => {
+    const loadTracks = async () => {
       for (const url of candidates) {
         try {
           const data = await fetchWithTimeout(url, 4500);
@@ -707,159 +788,44 @@
       }
       titleEl.textContent = "歌单暂不可用";
       artistEl.textContent = "刷新重试";
-    })();
+    };
+    let requested = false;
+    function expand() {
+      fab.classList.remove('collapsed');
+      if (!requested) { requested = true; loadTracks(); }
+    }
+    coverEl.onclick = expand;
+    coverEl.onkeydown = event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); expand(); }
+    };
   }
 
-  // 10. 爱丽丝仙境茶会星芒 & 扑克微粒特效 + 沉浸单栏阅读 + 右侧悬浮快捷条
+  // 10. 沉浸单栏阅读 + 右侧悬浮快捷条
   function initWonderlandAndRail() {
-    const canvas = document.getElementById("wonderland-canvas");
-    const fxBtns = [document.getElementById("btn-fx"), document.getElementById("rail-fx")].filter(Boolean);
-    const zenBtns = [document.getElementById("btn-zen"), document.getElementById("rail-zen")].filter(Boolean);
+    const zenBtns = [...document.querySelectorAll('#btn-zen,#rail-zen,#menu-zen')];
     const topBtn = document.getElementById("rail-top");
     const cmtBtn = document.getElementById("rail-comments");
 
     const applyZen = (on) => {
       document.body.classList.toggle("zen-mode", on);
-      zenBtns.forEach((b) => b.classList.toggle("active", on));
-      localStorage.setItem("alice_zen", on ? "1" : "0");
+      zenBtns.forEach((b) => {b.classList.toggle("active", on);b.setAttribute("aria-pressed",String(on));});
+      teaStore.setItem("alice_zen", on ? "1" : "0");
+      window.dispatchEvent(new Event('tea:motion'));
     };
-    if (localStorage.getItem("alice_zen") === "1") applyZen(true);
+    applyZen(teaStore.getItem("alice_zen") === "1");
     zenBtns.forEach((b) => (b.onclick = () => applyZen(!document.body.classList.contains("zen-mode"))));
-    if (topBtn) topBtn.onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
+    if (topBtn) topBtn.onclick = () => window.scrollTo({ top: 0, behavior: document.documentElement.classList.contains("still") ? "instant" : "smooth" });
     if (cmtBtn) {
       cmtBtn.onclick = () => {
         const el = document.getElementById("comments");
-        if (el) el.scrollIntoView({ behavior: "smooth" });
-        else window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+        if (el) el.scrollIntoView({ behavior: document.documentElement.classList.contains("still") ? "instant" : "smooth" });
+        else window.scrollTo({ top: document.body.scrollHeight, behavior: document.documentElement.classList.contains("still") ? "instant" : "smooth" });
       };
     }
 
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    let rafId = null;
-    let enabled = localStorage.getItem("alice_fx") !== "0";
-    let particles = [];
-
-    const resize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    };
-    resize();
-    window.addEventListener("resize", resize);
-
-    const SUITS = ["♥", "♦", "♠", "♣"];
-    const makeParticle = (randomY = false) => {
-      const roll = Math.random();
-      const kind = roll < 0.56 ? "star" : roll < 0.82 ? "suit" : "dot";
-      return {
-        kind,
-        suit: SUITS[Math.floor(Math.random() * SUITS.length)],
-        x: Math.random() * canvas.width,
-        y: randomY ? Math.random() * canvas.height : canvas.height + 18,
-        r: kind === "star" ? 4.5 + Math.random() * 4.5 : kind === "suit" ? 9 + Math.random() * 5 : 2 + Math.random() * 2.5,
-        vx: (Math.random() - 0.5) * 0.35,
-        vy: -(0.28 + Math.random() * 0.45),
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.015,
-        phase: Math.random() * Math.PI * 2,
-        twinkle: 0.02 + Math.random() * 0.025,
-        isGold: Math.random() < 0.48,
-      };
-    };
-
-    const drawFourStar = (r) => {
-      const inner = r * 0.3;
-      ctx.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const ang = (i * Math.PI) / 4;
-        const dist = i % 2 === 0 ? r : inner;
-        const px = Math.cos(ang) * dist;
-        const py = Math.sin(ang) * dist;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-    };
-
-    const getPalette = () => {
-      const hue = Number(getComputedStyle(document.documentElement).getPropertyValue("--hue")) || 265;
-      const dark = document.documentElement.classList.contains("dark");
-      return {
-        primary: dark ? `hsla(${hue}, 82%, 78%, 1)` : `hsla(${hue}, 68%, 62%, 1)`,
-        gold: dark ? "hsla(44, 92%, 76%, 1)" : "hsla(38, 86%, 56%, 1)",
-        rose: dark ? "hsla(342, 85%, 76%, 1)" : "hsla(342, 74%, 64%, 1)",
-      };
-    };
-
-    const drawParticle = (p, pal) => {
-      const pulse = 0.3 + 0.42 * (0.5 + 0.5 * Math.sin(p.phase));
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot);
-      ctx.globalAlpha = p.kind === "suit" ? pulse * 0.52 : pulse * 0.78;
-      if (p.kind === "star") {
-        ctx.fillStyle = p.isGold ? pal.gold : pal.primary;
-        drawFourStar(p.r);
-      } else if (p.kind === "suit") {
-        ctx.fillStyle = p.suit === "♥" || p.suit === "♦" ? pal.rose : pal.primary;
-        ctx.font = `${Math.round(p.r)}px serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(p.suit, 0, 0);
-      } else {
-        ctx.fillStyle = p.isGold ? pal.gold : pal.primary;
-        ctx.beginPath();
-        ctx.arc(0, 0, p.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    };
-
-    const tick = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const pal = getPalette();
-      for (const p of particles) {
-        p.phase += p.twinkle;
-        p.x += p.vx + Math.sin(p.phase * 0.7) * 0.25;
-        p.y += p.vy;
-        p.rot += p.vrot;
-        if (p.y < -24 || p.x < -30 || p.x > canvas.width + 30) {
-          Object.assign(p, makeParticle(false));
-        }
-        drawParticle(p, pal);
-      }
-      rafId = requestAnimationFrame(tick);
-    };
-
-    const syncFx = () => {
-      fxBtns.forEach((b) => b.classList.toggle("active", enabled));
-      if (enabled) {
-        canvas.style.display = "block";
-        if (!particles.length) {
-          const count = window.innerWidth < 768 ? 14 : 24;
-          particles = Array.from({ length: count }, () => makeParticle(true));
-        }
-        if (!rafId) tick();
-      } else {
-        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        canvas.style.display = "none";
-      }
-    };
-
-    fxBtns.forEach((b) => {
-      b.onclick = () => {
-        enabled = !enabled;
-        localStorage.setItem("alice_fx", enabled ? "1" : "0");
-        syncFx();
-      };
-    });
-    syncFx();
   }
 
   initThemeControls();
-  initHero();
   initSearch();
   initGalleryLightboxControls();
   bindPageInteractions();
@@ -867,7 +833,6 @@
   initWonderlandAndRail();
 })();
 
-/* ==================== 右上角视图切换（默认卡片网格 / 经典列表）& 首页故障打字机特效 ==================== */
 (function () {
   var VIEW_KEY = "alice_post_view";
   var ICON_GRID = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>';
@@ -875,7 +840,7 @@
 
   function getSavedView() {
     try {
-      return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid";
+      return teaStore.getItem(VIEW_KEY) === "list" ? "list" : "grid";
     } catch (e) {
       return "grid";
     }
@@ -888,207 +853,32 @@
       wrap.classList.remove("view-grid", "view-list");
       wrap.classList.add(m === "list" ? "view-list" : "view-grid");
     }
-    var btn = document.getElementById("btn-view");
-    if (btn) {
-      btn.innerHTML = m === "list" ? ICON_LIST : ICON_GRID;
+    for (const btn of document.querySelectorAll('#btn-view,#menu-view')) {
+      const icon = btn.querySelector('span') || btn;
+      icon.innerHTML = m === "list" ? ICON_LIST : ICON_GRID;
+      btn.setAttribute('aria-pressed',String(m==='list'));
       btn.title = m === "list" ? "文章视图：当前经典列表（点击切换卡片）" : "文章视图：当前卡片网格（点击切换列表）";
     }
   }
 
   function initViewSwitcher() {
     applyPostView(getSavedView());
-    var btn = document.getElementById("btn-view");
-    if (btn && !btn.dataset.boundView) {
+    for (const btn of document.querySelectorAll('#btn-view,#menu-view')) {
+      if (btn.dataset.boundView) continue;
       btn.dataset.boundView = "1";
       btn.addEventListener("click", function () {
         var next = getSavedView() === "list" ? "grid" : "list";
         try {
-          localStorage.setItem(VIEW_KEY, next);
+          teaStore.setItem(VIEW_KEY, next);
         } catch (e) {}
         applyPostView(next);
       });
     }
   }
 
-  var fxTimers = [];
-  var GLYPHS = "!<>-_\\/[]{}—=+*^?#01@$%&";
-
-  function clearFxTimers() {
-    while (fxTimers.length) {
-      clearTimeout(fxTimers.pop());
-    }
-  }
-
-  function typeScramble(el, targetText, opts, onDone) {
-    if (!el) return;
-    var text = String(targetText || "");
-    var speed = (opts && opts.speed) || 52;
-    var idx = 0;
-    el.classList.add("is-typing");
-    el.classList.add("is-glitching");
-    el.setAttribute("data-text", text);
-
-    function step() {
-      if (!document.body.contains(el)) return;
-      idx++;
-      var locked = text.slice(0, idx);
-      var tail = "";
-      var remain = Math.min(2, text.length - idx);
-      for (var k = 0; k < remain; k++) {
-        tail += GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
-      }
-      var curStr = locked + tail;
-      el.textContent = curStr;
-      el.setAttribute("data-text", curStr);
-      if (idx < text.length) {
-        fxTimers.push(setTimeout(step, speed));
-      } else {
-        el.textContent = text;
-        el.setAttribute("data-text", text);
-        fxTimers.push(
-          setTimeout(function () {
-            el.classList.remove("is-glitching");
-            if (opts && opts.keepCaret === false) el.classList.remove("is-typing");
-            if (onDone) onDone();
-          }, 260)
-        );
-      }
-    }
-    el.textContent = "";
-    fxTimers.push(setTimeout(step, 40));
-  }
-
-  function pulseGlitch(el, text) {
-    if (!el || !text) return;
-    var frame = 0;
-    var total = 10;
-    el.classList.add("is-glitching");
-    function tick() {
-      if (!document.body.contains(el)) return;
-      var out = "";
-      var progress = frame / total;
-      for (var i = 0; i < text.length; i++) {
-        var ch = text[i];
-        if (ch === " " || i < Math.floor(progress * text.length)) out += ch;
-        else out += GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
-      }
-      el.textContent = out;
-      el.setAttribute("data-text", out);
-      frame++;
-      if (frame <= total) {
-        fxTimers.push(setTimeout(tick, 58));
-      } else {
-        el.textContent = text;
-        el.setAttribute("data-text", text);
-        el.classList.remove("is-glitching");
-      }
-    }
-    tick();
-  }
-
-  function initHeroGlitchFx() {
-    clearFxTimers();
-    var hero = document.getElementById("pjax-hero");
-    var titleEl = document.getElementById("hero-title");
-    var subEl = document.getElementById("hero-subtitle");
-    if (!hero || !titleEl) return;
-    var hideText = hero.getAttribute("data-hide-text") === "1";
-    var contentEl = hero.querySelector(".hero-content");
-    if (contentEl) contentEl.style.display = hideText ? "none" : "";
-    var isHomeFx = hero.getAttribute("data-home-fx") === "1";
-    titleEl.classList.toggle("hero-title-fx", isHomeFx);
-    if (subEl) subEl.classList.toggle("hero-subtitle-fx", isHomeFx);
-    if (!isHomeFx) return;
-
-    var finalTitle = titleEl.getAttribute("data-text") || hero.getAttribute("data-title") || titleEl.textContent || "";
-    titleEl.classList.remove("is-glitching", "is-typing");
-    titleEl.innerHTML = "";
-    for (var ti = 0; ti < finalTitle.length; ti++) {
-      var ch = finalTitle[ti];
-      var sp = document.createElement("span");
-      if (ch === " ") {
-        sp.className = "ht-space";
-        sp.innerHTML = "&nbsp;";
-      } else {
-        sp.className = "ht-char";
-        sp.textContent = ch;
-        sp.style.setProperty("--d", ti * 48 + "ms");
-      }
-      titleEl.appendChild(sp);
-    }
-
-    if (!subEl) return;
-    var subs = [];
-    try {
-      subs = JSON.parse(hero.getAttribute("data-subtitles") || "[]");
-    } catch (e) {}
-    if (!Array.isArray(subs) || !subs.length) {
-      subs = [subEl.textContent || ""];
-    }
-
-    var subIdx = 0;
-    function renderSub(str) {
-      var curSub = document.getElementById("hero-subtitle");
-      if (!curSub || !curSub.classList.contains("hero-subtitle-fx")) return false;
-      curSub.textContent = str;
-      var caret = document.createElement("span");
-      caret.className = "hero-caret";
-      caret.textContent = "✦";
-      curSub.appendChild(caret);
-      return true;
-    }
-
-    function playNextSub() {
-      var line = String(subs[subIdx % subs.length] || "");
-      subIdx++;
-      var ci = 0;
-      function typeStep() {
-        ci++;
-        if (!renderSub(line.slice(0, ci))) return;
-        if (ci < line.length) {
-          fxTimers.push(setTimeout(typeStep, 72));
-        } else {
-          if (subs.length <= 1) return;
-          fxTimers.push(setTimeout(eraseStep, 5200));
-        }
-      }
-      function eraseStep() {
-        ci--;
-        if (!renderSub(line.slice(0, Math.max(0, ci)))) return;
-        if (ci > 0) {
-          fxTimers.push(setTimeout(eraseStep, 32));
-        } else {
-          fxTimers.push(setTimeout(playNextSub, 380));
-        }
-      }
-      fxTimers.push(setTimeout(typeStep, 180));
-    }
-
-    fxTimers.push(setTimeout(playNextSub, 320));
-  }
-
-  document.addEventListener("DOMContentLoaded", function () {
-    initViewSwitcher();
-    initHeroGlitchFx();
-  });
-
-  var mo = new MutationObserver(function () {
-    initViewSwitcher();
-    document.body.classList.toggle("is-article-page", location.pathname.indexOf("/posts/") === 0);
-  });
-  document.addEventListener("DOMContentLoaded", function () {
-    document.body.classList.toggle("is-article-page", location.pathname.indexOf("/posts/") === 0);
-    var main = document.getElementById("pjax-main");
-    if (main) mo.observe(main, { childList: true });
-    var hero = document.getElementById("pjax-hero");
-    if (hero) {
-      new MutationObserver(function () {
-        initHeroGlitchFx();
-      }).observe(hero, { attributes: true, attributeFilter: ["data-hide-text", "data-home-fx", "data-title"] });
-    }
-  });
+  window.addEventListener('tea:page', initViewSwitcher);
+  initViewSwitcher();
 })();
-
 /* ==================== 评论区实时拉取（穿透边缘缓存，手机/电脑秒同步） ==================== */
 (function () {
   function escHtml(s) {
@@ -1103,16 +893,25 @@
     for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
     return h;
   }
+  let liveRequest;
   function refreshLiveComments() {
+    liveRequest?.abort();
+    const controller = liveRequest = new AbortController();
     var form = document.getElementById("comment-form");
     var listEl = document.getElementById("comment-list");
     if (!form || !listEl) return;
     var slug = form.getAttribute("data-slug");
     if (!slug) return;
-    fetch("/api/public/posts/" + encodeURIComponent(slug) + "/comments", { cache: "no-store" })
-      .then(function (r) { return r.ok ? r.json() : null; })
+    fetch("/api/public/posts/" + encodeURIComponent(slug) + "/comments", { cache: "no-store", signal:controller.signal })
+      .then(function (r) { if(!r.ok)throw new Error();return r.json(); })
       .then(function (data) {
         if (!data || !Array.isArray(data.comments)) return;
+        if (!form.isConnected || controller.signal.aborted) return;
+        document.getElementById("retry-comments")?.remove();
+        const likes = document.querySelector('.like-count');
+        const views = document.getElementById('live-views');
+        if (views && data.views != null) views.textContent = String(Math.max(data.views, Number(views.textContent)));
+        if (likes && data.likes != null) likes.textContent = String(Math.max(data.likes, Number(likes.textContent)));
         var comments = data.comments;
         var titleEl = document.querySelector("#comments .card-title");
         if (titleEl) titleEl.textContent = "茶会留言 (" + comments.length + ")";
@@ -1145,7 +944,7 @@
             '<div class="comment-main">' +
             '<div class="comment-head">' +
             '<span class="comment-author">' + escHtml(name) + "</span>" +
-            (c.is_admin ? '<span class="alice-badge">爱丽丝本尊 🎀</span>' : "") +
+            (c.is_admin ? '<span class="alice-badge">爱丽丝</span>' : "") +
             '<span class="comment-time">' + escHtml(t) + "</span>" +
             '<button type="button" class="comment-reply-btn" data-id="' + c.id + '" data-author="' + escHtml(name) + '">回复</button>' +
             "</div>" +
@@ -1171,15 +970,14 @@
           });
         });
       })
-      .catch(function () {});
+      .catch(function () {
+        if(!form.isConnected || controller.signal.aborted)return;
+        let retry=document.getElementById('retry-comments');
+        if(!retry){retry=document.createElement('button');retry.id='retry-comments';retry.type='button';retry.className='btn';listEl.before(retry);}
+        retry.textContent='留言更新失败，点击重试';retry.onclick=refreshLiveComments;
+      });
   }
-  document.addEventListener("DOMContentLoaded", function () {
-    refreshLiveComments();
-    var main = document.getElementById("pjax-main");
-    if (main) {
-      new MutationObserver(function () {
-        refreshLiveComments();
-      }).observe(main, { childList: true });
-    }
-  });
+  window.addEventListener('tea:comments', refreshLiveComments);
+  window.addEventListener('tea:page', refreshLiveComments);
+  refreshLiveComments();
 })();

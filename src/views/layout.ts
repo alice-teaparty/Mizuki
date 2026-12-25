@@ -1,3 +1,5 @@
+import { EMPTY_ART } from "../lib/banners";
+import { ASSET_VERSION as BUILD } from "../lib/version";
 import { ICONS } from "../lib/icons";
 import { escapeHtml, renderMarkdown } from "../lib/markdown";
 import type { SidebarData } from "../lib/types";
@@ -15,7 +17,6 @@ export interface LayoutOptions {
   heroSubtitle?: string;
   sidebar: SidebarData;
   bodyHtml: string;
-  extraSidebarHtml?: string;
 }
 
 export function renderLayout(opts: LayoutOptions): string {
@@ -25,21 +26,15 @@ export function renderLayout(opts: LayoutOptions): string {
     opts.title === s.site_title ? s.site_title : `${opts.title} - ${s.site_title}`;
   const desc = opts.description || s.site_subtitle;
   const canonical = `${s.site_url}${opts.canonicalPath || "/"}`;
-  const ogImgRaw = opts.ogImage || s.desktop_banners[0] || s.profile_avatar;
+  const desktop = s.desktop_banners;
+  const mobile = s.mobile_banners;
+  const ogImgRaw = opts.ogImage || desktop[0] || mobile[0] || s.profile_avatar;
   const ogImage = /^https?:\/\//i.test(ogImgRaw) ? ogImgRaw : `${s.site_url}${ogImgRaw}`;
-
-  const banners = s.desktop_banners.length ? s.desktop_banners : ["/assets/banner-d1.webp"];
-  const slidesHtml = banners
-    .map(
-      (url, i) =>
-        `<div class="hero-slide${i === 0 ? " active" : ""}" style="background-image:url('${escapeHtml(url)}')"></div>`
-    )
-    .join("");
 
   const customNavLinks = sidebar.navPages
     .map(
       (p) =>
-        `<a class="nav-link${opts.activeNav === `page:${p.slug}` ? " active" : ""}" href="/p/${encodeURIComponent(p.slug)}">${p.icon ? `${escapeHtml(p.icon)} ` : ""}${escapeHtml(p.title)}</a>`
+        `<a class="nav-link${opts.activeNav === `page:${p.slug}` ? " active" : ""}" href="/p/${encodeURIComponent(p.slug)}">${p.icon ? `<span aria-hidden="true">${escapeHtml(p.icon)}</span> ` : ""}${escapeHtml(p.title)}</a>`
     )
     .join("");
 
@@ -49,7 +44,7 @@ export function renderLayout(opts: LayoutOptions): string {
       const inner =
         w.widget_type === "html" ? w.content : renderMarkdown(w.content || "").html;
       return `<section class="card custom-widget" data-widget="${escapeHtml(w.widget_key)}">
-        <h3 class="card-title">${w.icon ? `${escapeHtml(w.icon)} ` : ""}${escapeHtml(w.title)}</h3>
+        <h3 class="card-title">${escapeHtml(w.title)}</h3>
         <div class="prose" style="font-size:.9rem;line-height:1.65">${inner}</div>
       </section>`;
     })
@@ -74,12 +69,11 @@ export function renderLayout(opts: LayoutOptions): string {
       ? `${(sidebar.stats.totalWords / 10000).toFixed(1)}w`
       : String(sidebar.stats.totalWords);
 
-  const heroSubtitles = opts.heroSubtitle ? [opts.heroSubtitle] : s.home_subtitles;
+  const heroSubtitles = opts.heroSubtitle ? [opts.heroSubtitle] : s.home_subtitles.filter(text => text.trim());
   const clientCfg = JSON.stringify({
     themeHue: s.theme_hue,
     subtitles: heroSubtitles,
-    desktopBanners: s.desktop_banners,
-    mobileBanners: s.mobile_banners,
+
     musicEnabled: s.music_enabled,
     metingApi: s.music_meting_api,
     musicPlaylistId: s.music_playlist_id,
@@ -87,10 +81,10 @@ export function renderLayout(opts: LayoutOptions): string {
   }).replace(/</g, "\\u003c");
 
   const musicHtml = s.music_enabled
-    ? `<aside id="music-fab" class="music-fab" aria-label="茶会音乐播放器">
+    ? `<aside id="music-fab" class="music-fab collapsed" aria-label="茶会音乐播放器">
         <div id="mp-lrc" class="music-lrc" aria-live="polite"></div>
         <div class="music-mini">
-          <img id="mp-cover" class="music-cover" src="${escapeHtml(s.profile_avatar)}" alt="cover" title="展开/折叠播放器" />
+          <img id="mp-cover" class="music-cover" src="/assets/watch.png" alt="打开音乐播放器" role="button" tabindex="0" title="打开音乐播放器" />
           <div class="music-meta">
             <div id="mp-title" class="music-title">加载茶会歌单中…</div>
             <div id="mp-artist" class="music-artist">Alice's Playlist</div>
@@ -111,10 +105,38 @@ export function renderLayout(opts: LayoutOptions): string {
       </aside>`
     : "";
 
-  const heroTitleText = opts.heroTitle || s.home_title;
+  const heroTitleText = opts.heroTitle || s.home_title || s.site_title;
   const isHomeHero = !opts.compactHero && !opts.hideHeroText;
+  const backgrounds = escapeHtml(JSON.stringify([desktop, mobile]));
+  // The browser chooses the right first image before JavaScript runs. The
+  // other slides are fetched on demand, and only once their turn approaches.
+  const art = opts.hideHeroText ? "" : `
+    <picture class="hero-slide current" aria-hidden="true">
+      <source media="(max-width: 768px)" srcset="${escapeHtml(mobile[0] || EMPTY_ART)}">
+      <img class="scene-art" referrerpolicy="no-referrer" src="${escapeHtml(desktop[0] || EMPTY_ART)}" width="1600" height="900" alt="" fetchpriority="high" />
+    </picture>`;
+  const controls = `<div class="slide-controls" role="group" aria-label="轮播控制" hidden>
+    <button type="button" data-prev aria-label="上一张">${ICONS.chevronLeft(17)}</button>
+    <span data-slide-position aria-live="off"></span>
+    <button type="button" data-next aria-label="下一张">${ICONS.chevronRight(17)}</button>
+    <button type="button" data-pause aria-label="暂停轮播"><span aria-hidden="true"></span></button>
+  </div>`;
+  const hero = isHomeHero ? `
+    <div class="hero-content">
+      <div class="court-motif" aria-hidden="true"><span>♠ <i>♦</i> ♛ <i>♥</i> ♣</span><b data-speaker>${escapeHtml(s.profile_name)}</b></div>
+      <h1 id="hero-title" class="hero-title-fx" aria-label="${escapeHtml(heroTitleText)}">${Array.from(heroTitleText).map((char,index) => `<span aria-hidden="true" class="${char === " " ? "ht-space" : "ht-char"}" style="--d:${Math.min(index, 24)*58}ms">${escapeHtml(char)}</span>`).join("")}</h1>
+      <button type="button" class="hero-line" data-dialogue title="下一句" aria-label="爱丽丝的下一句对话">
+        <span class="hero-subtitle-fx" id="hero-subtitle" data-line>${escapeHtml(heroSubtitles[0] || s.site_subtitle)}</span>
+      </button>
+    </div>
+    <div class="hero-tools">
+      ${controls}
+      <button type="button" data-mirror aria-pressed="false" title="切换镜中世界与正常茶会"><span class="sen" data-sen>SEN 100</span><span data-mirror-label>窥视镜中</span></button>
+    </div>` : opts.hideHeroText ? "" : `
+    <div class="hero-content"><h1 id="hero-title">${escapeHtml(heroTitleText)}</h1><p id="hero-subtitle">${escapeHtml(heroSubtitles[0] || "")}</p></div>
+    <div class="hero-tools">${controls}</div>`;
   return `<!DOCTYPE html>
-<html lang="zh-CN" style="--hue:${Number(s.theme_hue) || 265}">
+<html lang="zh-CN" style="--hue:${s.theme_hue ?? 265}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -133,15 +155,25 @@ export function renderLayout(opts: LayoutOptions): string {
   <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
   <link rel="icon" href="/assets/iconwiki.gif" />
   <link rel="alternate" type="application/rss+xml" title="${escapeHtml(s.site_title)} RSS" href="/rss.xml" />
-  <link rel="stylesheet" href="/assets/app.css?v=9" />
+  <meta name="theme-color" content="#110d16" />
+  <link rel="stylesheet" href="/assets/scene.css?v=${BUILD}" />
+  <link rel="stylesheet" href="/assets/reading.css?v=${BUILD}" />
+  <link rel="stylesheet" href="/assets/app.css?v=${BUILD}" />
+  <link rel="stylesheet" href="/assets/teaparty.css?v=${BUILD}" />
   ${s.custom_css ? `<style id="alice-custom-css">${s.custom_css}</style>` : ""}
   ${s.custom_head_html || ""}
   <script>
     (function(){
-      var h=localStorage.getItem("alice_hue");
-      if(h) document.documentElement.style.setProperty("--hue",h);
-      var d=localStorage.getItem("alice_dark");
-      if(d==="1"||(d===null&&matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark");
+      var root=document.documentElement, dark=matchMedia('(prefers-color-scheme: dark)').matches;
+      try {
+        var mode=localStorage.getItem('alice_dark');
+        if(mode==='1'||mode==='0')dark=mode==='1';
+        var hue=localStorage.getItem(dark?'alice_night_hue':'alice_hue');
+        if(hue!==null && /^\\d{1,3}$/.test(hue) && +hue<=360)root.style.setProperty('--hue',hue);
+        else if(dark)root.style.setProperty('--hue','18');
+        if(localStorage.getItem('alice_fx')==='0')root.classList.add('still');
+      } catch { if(dark)root.style.setProperty('--hue','18'); }
+      root.classList.toggle('dark',dark);
     })();
   </script>
 </head>
@@ -149,13 +181,15 @@ export function renderLayout(opts: LayoutOptions): string {
   <div id="read-progress"></div>
   <div id="pjax-bar"></div>
 
+  <a href="#pjax-main" class="skip">跳到正文</a>
   <header class="navbar">
     <div class="navbar-inner">
       <a class="brand" href="/">
-        <img src="${escapeHtml(s.profile_avatar)}" alt="avatar" />
+        <img class="day-only" src="${escapeHtml(s.profile_avatar)}" width="30" height="30" alt="" />
+        <img class="night-only" src="/assets/watch.png" width="34" height="39" alt="" />
         <span>${escapeHtml(s.site_title)}</span>
       </a>
-      <nav id="nav-links" class="nav-links">
+      <nav id="nav-links" class="nav-links" aria-label="主导航">
         <a class="nav-link${opts.activeNav === "home" ? " active" : ""}" href="/">首页</a>
         <a class="nav-link${opts.activeNav === "archive" ? " active" : ""}" href="/archive">归档</a>
         <a class="nav-link${opts.activeNav === "anime" ? " active" : ""}" href="/anime">追番</a>
@@ -163,22 +197,22 @@ export function renderLayout(opts: LayoutOptions): string {
         ${customNavLinks}
       </nav>
       <div class="nav-actions">
-        <a class="icon-btn" href="/random" title="随缘品茶（随机逛一篇）">${ICONS.shuffle(17)}</a>
-        <button id="btn-search" class="icon-btn" type="button" title="搜索 (Ctrl+K)">${ICONS.search(17)}</button>
-        <button id="btn-fx" class="icon-btn" type="button" title="仙境茶会星芒特效开关">${ICONS.sparkles(17)}</button>
-        <button id="btn-view" class="icon-btn" type="button" title="切换文章视图：当前卡片网格"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
-        <button id="btn-zen" class="icon-btn" type="button" title="沉浸单栏阅读切换">${ICONS.bookOpen(17)}</button>
-        <button id="btn-hue" class="icon-btn" type="button" title="爱丽丝主题调色板">${ICONS.palette(17)}</button>
-        <button id="btn-dark" class="icon-btn" type="button" title="切换暗黑模式">${ICONS.moon(17)}</button>
-        <a class="icon-btn" href="/rss.xml" title="RSS 订阅">${ICONS.rss(17)}</a>
-        <a class="icon-btn" href="/admin" title="茶会后台管理">${ICONS.settings(17)}</a>
-        <button id="btn-menu" class="icon-btn mobile-menu-btn" type="button" title="菜单">${ICONS.menu(18)}</button>
+        <a class="icon-btn wide-tool" href="/random" title="随缘品茶" aria-label="随缘品茶">${ICONS.shuffle(17)}</a>
+        <button id="btn-search" class="icon-btn" type="button" title="搜索 (Ctrl+K)" aria-label="搜索">${ICONS.search(18)}</button>
+        <button id="btn-fx" class="icon-btn wide-tool" type="button" title="仙境茶会星芒开关" aria-label="动态演出">${ICONS.sparkles(18)}</button>
+        <button id="btn-view" class="icon-btn wide-tool" type="button" title="切换文章视图" aria-label="切换文章视图">${ICONS.listMusic(17)}</button>
+        <button id="btn-zen" class="icon-btn wide-tool" type="button" title="沉浸单栏阅读" aria-label="沉浸单栏阅读">${ICONS.bookOpen(17)}</button>
+        <button id="btn-hue" class="icon-btn" type="button" title="爱丽丝主题调色板" aria-label="主题调色板" aria-controls="hue-popover" aria-expanded="false">${ICONS.palette(18)}</button>
+        <button id="btn-dark" class="icon-btn" type="button" title="切换明暗" aria-label="切换明暗">${ICONS.moon(17)}</button>
+        <a class="icon-btn wide-tool" href="/rss.xml" title="RSS 订阅" aria-label="RSS 订阅">${ICONS.rss(17)}</a>
+        <a class="icon-btn wide-tool" href="/admin" title="茶会后台管理" aria-label="茶会后台管理">${ICONS.settings(17)}</a>
+        <button id="btn-menu" class="icon-btn mobile-menu-btn" type="button" aria-label="菜单" aria-controls="nav-links" aria-expanded="false" title="菜单">${ICONS.menu(18)}</button>
       </div>
     </div>
   </header>
 
-  <div id="hue-popover" class="hue-popover">
-    <label><span>爱丽丝茶会色相</span><span id="hue-val">${s.theme_hue}°</span></label>
+  <div id="hue-popover" class="hue-popover" aria-label="主题调色板">
+    <label for="hue-slider"><span id="hue-title">爱丽丝茶会色相</span><span id="hue-val">${s.theme_hue}°</span></label>
     <input id="hue-slider" class="hue-slider" type="range" min="0" max="360" value="${s.theme_hue}" />
     <div class="hue-presets">
       <button type="button" class="hue-dot" data-hue="265" style="background:oklch(0.65 0.17 265)" title="爱丽丝梦境紫"></button>
@@ -187,24 +221,34 @@ export function renderLayout(opts: LayoutOptions): string {
       <button type="button" class="hue-dot" data-hue="42" style="background:oklch(0.68 0.16 42)" title="大吉岭红茶金"></button>
       <button type="button" class="hue-dot" data-hue="318" style="background:oklch(0.66 0.18 318)" title="光美莓果粉"></button>
     </div>
+    <div class="hue-bottom">
+      <button type="button" id="theme-auto" aria-pressed="false">跟随系统</button>
+      <button type="button" id="hue-reset">恢复默认</button>
+    </div>
+    <div class="settings-choices">
+      <button id="menu-fx" type="button">${ICONS.sparkles(16)} 动态演出</button>
+      <button id="menu-zen" type="button">${ICONS.bookOpen(16)} 专注阅读</button>
+      <a href="/random">${ICONS.shuffle(16)} 随缘品茶</a>
+      <button id="menu-view" type="button"><span aria-hidden="true"></span> 文章视图</button>
+      <a href="/rss.xml">${ICONS.rss(16)} 订阅</a><a href="/admin">${ICONS.settings(16)} 管理</a>
+    </div>
   </div>
 
-  <section id="pjax-hero" class="hero${opts.compactHero ? " hero-compact" : ""}${opts.hideHeroText ? " hero-no-text" : ""}" data-compact="${opts.compactHero ? "1" : "0"}" data-hide-text="${opts.hideHeroText ? "1" : "0"}" data-home-fx="${isHomeHero ? "1" : "0"}" data-title="${escapeHtml(heroTitleText)}" data-subtitles="${escapeHtml(JSON.stringify(heroSubtitles))}">
-    ${slidesHtml}
-    <div class="hero-overlay"></div>
-    <div class="hero-content"${opts.hideHeroText ? ' style="display:none"' : ""}>
-      <h1 id="hero-title" class="hero-title${isHomeHero ? " hero-title-fx" : ""}" data-text="${escapeHtml(heroTitleText)}">${escapeHtml(heroTitleText)}</h1>
-      <p id="hero-subtitle" class="hero-subtitle${isHomeHero ? " hero-subtitle-fx" : ""}" data-text="${escapeHtml(heroSubtitles[0] || s.site_subtitle)}">${escapeHtml(heroSubtitles[0] || s.site_subtitle)}</p>
-    </div>
+  <section id="pjax-hero" class="hero${opts.compactHero ? " hero-compact" : ""}${opts.hideHeroText ? " hero-no-text" : ""}"
+    data-home-fx="${isHomeHero ? "1" : "0"}" data-hide-text="${opts.hideHeroText ? "1" : "0"}" data-title="${escapeHtml(heroTitleText)}"
+    data-subtitles="${escapeHtml(JSON.stringify(heroSubtitles))}" data-empty-art="${EMPTY_ART}" data-backgrounds="${backgrounds}" data-scene aria-label="茶会横幅" aria-roledescription="轮播图">
+    ${art}
+    ${hero}
     <div class="hero-waves" aria-hidden="true">
       <svg viewBox="0 0 1440 70" preserveAspectRatio="none">
         <path d="M0,36 C240,76 480,0 720,34 C960,68 1200,12 1440,38 L1440,70 L0,70 Z"></path>
       </svg>
     </div>
   </section>
-
-  <div class="container">
-    <aside class="sidebar">
+  <div class="container" id="reading-room">
+    <main id="pjax-main" class="main-col" tabindex="-1">${opts.bodyHtml}</main>
+    ${opts.ogType === "article" ? "" : `
+    <aside class="sidebar sidebar-left" aria-label="茶会信息">
       <section class="card profile-card">
         <img class="profile-avatar" src="${escapeHtml(s.profile_avatar)}" alt="${escapeHtml(s.profile_name)}" />
         <h2 class="profile-name">${escapeHtml(s.profile_name)}</h2>
@@ -225,15 +269,9 @@ export function renderLayout(opts: LayoutOptions): string {
           : ""
       }
 
-      <div id="pjax-sidebar-extra">${opts.extraSidebarHtml || ""}</div>
       ${sidebarWidgetsHtml}
     </aside>
-
-    <main id="pjax-main" class="main-col">
-      ${opts.bodyHtml}
-    </main>
-
-    <aside class="sidebar-right">
+    <aside class="sidebar sidebar-right" aria-label="分类与标签">
       <section class="card">
         <h3 class="card-title">分类目录</h3>
         <div class="cat-list">${catHtml || '<div style="font-size:.84rem;color:var(--text-muted)">暂无分类</div>'}</div>
@@ -257,17 +295,18 @@ export function renderLayout(opts: LayoutOptions): string {
           <a class="quick-link-item" href="/friends"><span>🎀</span><span>茶会友链</span></a>
         </div>
       </section>
-    </aside>
+    </aside>`}
   </div>
 
-  <footer class="footer">
+  <footer class="footer"><img src="/assets/watch.png" width="30" height="34" alt="" />
     <div>© ${new Date().getFullYear()} ${escapeHtml(s.profile_name)} · ${escapeHtml(s.site_title)} · 累计 ${sidebar.stats.postCount} 篇 · ${sidebar.stats.commentCount} 条茶会留言</div>
   </footer>
 
-  <div id="search-modal" class="search-modal">
+  <div id="tea-notice" role="status" aria-live="polite" hidden></div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="搜索文章">
     <div class="search-box">
-      <input id="search-input" class="input" type="search" placeholder="搜索文章标题、标签、正文关键词… (Esc 关闭)" autocomplete="off" />
-      <div id="search-results" class="search-results">
+      <button type="button" class="search-close" aria-label="关闭搜索">${ICONS.x(18)}</button><input aria-label="搜索文章" id="search-input" class="input" type="search" placeholder="搜索文章标题、标签、正文关键词… (Esc 关闭)" autocomplete="off" />
+      <div id="search-results" class="search-results" aria-live="polite">
         <div style="color:var(--text-muted);font-size:.86rem;padding:8px">输入关键词搜索全站文章…</div>
       </div>
     </div>
@@ -286,20 +325,23 @@ export function renderLayout(opts: LayoutOptions): string {
     <button id="lb-next" class="lb-btn lb-nav lb-next" type="button" title="下一张 (→)">${ICONS.chevronRight(24)}</button>
   </div>
 
-  <canvas id="wonderland-canvas" aria-hidden="true"></canvas>
 
+
+  <canvas id="wonderland-canvas" aria-hidden="true"></canvas>
   <div class="float-rail" aria-label="快捷工具">
     <button id="rail-top" class="float-rail-btn" type="button" title="回到顶部">${ICONS.arrowUp(17)}</button>
-    <a class="float-rail-btn" href="/random" title="随缘品茶（随机逛一篇）" style="font-size:1.05rem;text-decoration:none">🍵</a>
+    <a class="float-rail-btn" href="/random" title="随缘品茶（随机逛一篇）" aria-label="随缘品茶"><span class="day-only" aria-hidden="true">🍵</span><span class="night-only">${ICONS.shuffle(16)}</span></a>
     <button id="rail-zen" class="float-rail-btn" type="button" title="切换沉浸阅读">${ICONS.bookOpen(17)}</button>
-    <button id="rail-fx" class="float-rail-btn" type="button" title="仙境茶会星芒开关">${ICONS.sparkles(17)}</button>
+    <button id="rail-fx" class="float-rail-btn" type="button" title="动态演出开关">${ICONS.sparkles(17)}</button>
     <button id="rail-comments" class="float-rail-btn" type="button" title="直达评论区">${ICONS.message(17)}</button>
   </div>
 
   ${musicHtml}
 
   <script>window.__ALICE_CFG__=${clientCfg};</script>
-  <script src="/assets/app.js?v=12"></script>
+  <script src="/assets/mirror.js?v=${BUILD}"></script>
+  <script src="/assets/app.js?v=${BUILD}"></script>
+  <script src="/assets/wonderland.js?v=${BUILD}"></script>
 </body>
 </html>`;
 }

@@ -45,8 +45,7 @@ function extractFallbackCover(p: Post): string {
   const content = p.content || "";
   const m = content.match(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/);
   if (m && m[1] && !m[1].includes("#meme")) return m[1];
-  const idx = (Math.abs(Number(p.id) || 0) % 4) + 1;
-  return `/assets/banner-d${idx}.webp`;
+  return `/assets/banner-d${(Math.abs(Number(p.id) || 0) % 4) + 1}.webp`;
 }
 
 export function renderPostListPage(opts: {
@@ -72,18 +71,18 @@ export function renderPostListPage(opts: {
     })
     .join("");
 
-  const filterBar = `<div class="card filter-bar">
-    <div class="filter-pills-group">
-      <a class="filter-pill${!opts.activeCategory && !opts.activeTag ? " active" : ""}" href="/">全部 (${opts.categories.reduce((a, b) => a + b.count, 0)})</a>
-      ${opts.categories
-        .map(
-          (c) =>
-            `<a class="filter-pill${opts.activeCategory === c.name ? " active" : ""}" href="/category/${encodeURIComponent(c.name)}">${escapeHtml(c.name)} (${c.count})</a>`
-        )
-        .join("")}
-      ${opts.activeTag ? `<span class="filter-pill active">标签: #${escapeHtml(opts.activeTag)}</span>` : ""}
+  const all = opts.categories.reduce((n, c) => n + c.count, 0);
+  const heading = opts.activeCategory || (opts.activeTag ? "#" + opts.activeTag : "茶会手札");
+  const filterBar = `${opts.activeCategory || opts.activeTag ? `<div class="shelf-heading">
+    <h2><span aria-hidden="true">♠</span> ${escapeHtml(heading)}</h2>
+    <span class="shelf-count">${opts.total} 篇</span><i></i>
+  </div>` : ""}
+  <nav class="filter-pills-group card" aria-label="筛选分类">
+    <div class="filter-options">
+    <a class="filter-pill${!opts.activeCategory && !opts.activeTag ? " active" : ""}" href="/">全部 <small>(${all || opts.total})</small></a>
+    ${opts.categories.map(c => `<a class="filter-pill${opts.activeCategory === c.name ? " active" : ""}" href="/category/${encodeURIComponent(c.name)}" title="${c.count} 篇">${escapeHtml(c.name)} <small>(${c.count})</small></a>`).join("")}
     </div>
-  </div>`;
+  </nav>`;
 
   const cards = opts.posts.length
     ? `<div id="post-list-wrap" class="post-list-wrap view-grid">${opts.posts
@@ -94,8 +93,8 @@ export function renderPostListPage(opts: {
           const hasExplicitCover = Boolean(rawCover);
           const postUrl = `/posts/${encodeURIComponent(p.slug)}`;
           return `<article class="card post-card${hasExplicitCover ? "" : " no-explicit-cover"}">
-            <a class="post-card-cover" href="${postUrl}">
-              <img src="${escapeHtml(cardCover)}" alt="${escapeHtml(p.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/banner-d1.webp'" />
+            <a class="post-card-cover" href="${postUrl}" tabindex="-1" aria-hidden="true">
+              <img src="${escapeHtml(cardCover)}" alt="${escapeHtml(p.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/banner-d${(Math.abs(Number(p.id) || 0) % 4) + 1}.webp'" />
               ${p.pinned ? '<span class="post-cover-pin">置顶</span>' : ""}
               ${p.mood ? `<span class="post-cover-mood">${escapeHtml(p.mood)}</span>` : ""}
             </a>
@@ -161,7 +160,7 @@ export function renderPostListPage(opts: {
     </nav>`;
   }
 
-  return `${homeWidgetsHtml}${filterBar}${cards}${pagination}`;
+  return `${filterBar}${homeWidgetsHtml}${cards}${pagination}`;
 }
 
 export function renderPostDetailPage(opts: {
@@ -172,14 +171,14 @@ export function renderPostDetailPage(opts: {
     prev: { slug: string; title: string } | null;
     next: { slug: string; title: string } | null;
   };
-}): { bodyHtml: string; tocSidebarHtml: string } {
+}): { bodyHtml: string } {
   const { post } = opts;
   const { html, toc } = renderMarkdown(post.content || "");
   const tags = parseTags(post.tags);
 
-  const tocSidebarHtml = toc.length
-    ? `<section class="card toc-card">
-        <h3 class="card-title">文章目录</h3>
+  const tocHtml = toc.length
+    ? `<details class="toc-card">
+        <summary>文章目录 <small>${toc.length} 节</small></summary>
         <nav class="toc-nav">
           ${toc
             .map(
@@ -188,7 +187,7 @@ export function renderPostDetailPage(opts: {
             )
             .join("")}
         </nav>
-      </section>`
+      </details>`
     : "";
 
   const roots = opts.comments.filter((c) => !c.parent_id);
@@ -213,7 +212,7 @@ export function renderPostDetailPage(opts: {
         <div class="comment-main">
           <div class="comment-head">
             <span class="comment-author">${escapeHtml(c.author_name)}</span>
-            ${c.is_admin ? '<span class="alice-badge">爱丽丝本尊 🎀</span>' : ""}
+            ${c.is_admin ? '<span class="alice-badge">爱丽丝</span>' : ""}
             <span class="comment-time">${escapeHtml(formatUtcToCst(c.created_at))}</span>
             ${
               opts.commentsEnabled
@@ -267,7 +266,7 @@ export function renderPostDetailPage(opts: {
         <span class="meta-chip">${ICONS.calendar(14)}${escapeHtml(formatDateTime(post.published_at))}</span>
         <a class="meta-chip meta-cat" href="/category/${encodeURIComponent(post.category)}">${ICONS.folder(14)}${escapeHtml(post.category)}</a>
         <span class="meta-chip">${ICONS.fileText(14)}${post.word_count || 0} 字 · 预计阅读 ${post.reading_time || 1} 分钟</span>
-        <span class="meta-chip">${ICONS.eye(14)}${post.views || 0} 次阅读</span>
+        <span class="meta-chip">${ICONS.eye(14)}<span id="live-views">${post.views || 0}</span> 次阅读</span>
         ${post.mood ? `<span class="mood-badge">心情：${escapeHtml(post.mood)}</span>` : ""}
         ${post.weather ? `<span class="meta-chip">${ICONS.cloud(14)}${escapeHtml(post.weather)}</span>` : ""}
       </div>
@@ -282,6 +281,7 @@ export function renderPostDetailPage(opts: {
           : ""
       }
     </header>
+    ${tocHtml}
 
     ${
       post.cover_image
@@ -291,7 +291,7 @@ export function renderPostDetailPage(opts: {
 
     <div class="prose">${html}</div>
 
-    <div class="alice-divider" aria-hidden="true">♠ ♥ 🍵 ♦ ♣</div>
+    <div class="alice-divider" aria-hidden="true">♠　♦　♛　♥　♣</div>
 
     <div class="article-actions">
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -317,7 +317,7 @@ export function renderPostDetailPage(opts: {
   </article>
   ${commentSection}`;
 
-  return { bodyHtml, tocSidebarHtml };
+  return { bodyHtml };
 }
 
 export function renderArchivePage(
@@ -495,8 +495,8 @@ export function renderCustomPage(page: CustomPage): string {
 
 export function renderNotFoundPage(): string {
   return `<section class="card article-card" style="text-align:center;padding:56px 24px">
-    <div style="font-size:3rem;margin-bottom:10px">🍵</div>
-    <h1 style="margin:0 0 8px">404 · 茶会迷路了</h1>
+    <img src="/assets/little-alice.png" width="46" height="66" alt="" style="margin:0 auto 16px;image-rendering:pixelated">
+    <h1 style="margin:0 0 8px">404 · 走错了房间</h1>
     <p style="color:var(--text-muted);margin:0 0 22px">你找的页面好像被爱丽丝藏进红茶罐里了…</p>
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
       <a class="btn btn-primary" href="/">回到茶会首页</a>

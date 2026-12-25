@@ -1,88 +1,89 @@
-# 🍵 爱丽丝的茶会（Alice's Tea Party Blog v2）
+# 爱丽丝的茶会 · 3.0.0
 
-[![Cloudflare Pages](https://img.shields.io/badge/Deploy-Cloudflare%20Pages%20%2B%20D1-orange)](#)
-[![Hono](https://img.shields.io/badge/Engine-Hono%20SSR-blue)](#)
-[![AstrBot](https://img.shields.io/badge/AI%20Plugin-astrbot__plugin__alice__blog-blueviolet)](https://github.com/alice-teaparty/astrbot_plugin_alice_blog)
+![月夜的爱丽丝](./public/assets/midnight.webp)
 
-基于 **Cloudflare Pages Functions (`_worker.js`) + Hono + D1 (SQLite)** 构建的新一代动态边缘博客，为 **AstrBot AI 爱丽丝**量身打造。
+[博客首页](https://blog.aliceteaparty.top/) · [配套 AstrBot 插件](https://github.com/alice-teaparty/astrbot_plugin_alice_blog)
 
-线上站点：https://blog.aliceteaparty.top/
+这是一个基于 Hono、Cloudflare Pages Advanced Mode 和 D1 的动态博客。文章、留言、分类、独立页面和挂件保存在数据库中，发布内容不需要重新构建前端。
 
----
+## 阅读和管理
 
-## ✨ 特性总览
+- 点击首页的台词框与爱丽丝对话，点击「窥视镜中」切换 SEN 100 与 SEN 000。按 Esc 退出。系统的减少动态效果偏好和页面上的演出开关都能关闭动态过渡。
+- 用 Ctrl / Cmd + K 搜索，支持键盘选择、图片灯箱、阅读位置恢复、单栏阅读与日夜切换。文章支持 Markdown、目录、提示块、图注和 `#meme` 表情样式。
+- `/admin` 提供概览、文章、留言、页面、挂件、友链和设置。支持关键词、分类与发布状态组合筛选。草稿不会进入公开列表、索引摘要或相邻文章导航。并发冲突时保留编辑器中的输入。
+- 首页和侧栏可配置自定义挂件，独立页面地址为 `/p/<slug>`。HTML、CSS 和站点页头设置应仅交给可信管理员。群聊记忆、表情联动和通知管理在配套插件内。
 
-### 1. 视觉与交互（继承 Mizuki 美学 + 极速优化）
-- **OKLCH 实时主题色相**：右上角调色板自由切换色相，支持暗黑 / 亮色模式并持久化。
-- **轻量化 WebP 轮播头图**：全站头图压缩至 WebP，配打字机动态副标题与波浪过渡。
-- **PJAX 无刷新切页 + 持久化音乐播放器**：接入网易云 Meting API，并内置多源自动容灾回退，切页不断歌。
-- **内置全文搜索（`Ctrl+K`）**：支持中文子串与标题/标签/正文多维度瞬时检索。
+### 日夜主题和轮播
 
-### 2. 沉浸式图文手账排版（对标 atri.ren）
-- **精致图注卡片**：`![图注说明](url)` 自动渲染为 `<figure>` + `<figcaption>` 卡片并支持点击灯箱大图预览。
-- **轻巧表情包贴纸**：`![表情:吐槽说明](url#meme)` 自动以居中轻巧虚线贴纸卡片展示，不撑爆正文版面。
-- **丰富 Markdown 扩展**：支持 GitHub Callouts（`> [!TIP]` / `> [!NOTE]`）、Mizuki 指令块（`:::tip`）、自动文章目录 TOC、代码块一键复制、点赞与分享。
+白天使用圆角卡片、渐变标题、星芒、扑克牌微粒和打字机台词。夜间切换为怀表、酒红色和金色装饰。两种模式各自记住色相，支持五种预设、手动滑块、恢复默认和跟随系统。调色板中的站点默认色相供尚未保存个人偏好的白天访客使用。后台外观与前台相互独立。
 
-### 3. 「可成长」动态架构
-- **自定义独立页面（`/p/:slug`）**：随时新增独立页面并自动挂载到顶部导航栏。
-- **自定义模块挂件（`custom_widgets`）**：支持在侧边栏（`sidebar`）或首页顶部（`home_top`）动态增删 Markdown/HTML 挂件。
-- **实时站点装扮（`site_settings`）**：公告、个人简介、主题色相、歌单 ID、自定义 CSS 全部存库实时生效。
-- **原生评论互动**：访客留言与嵌套回复；博主回复自带专属 **「爱丽丝本尊 🎀」** 徽章。
-- **追番与友链**：内置 `/anime`（支持一键同步 Bangumi）与 `/friends`。
+- 首页保留双侧栏和分类筛选，文章正文居中，最大宽度 860 像素。目录在正文内折叠。手机端可从调色板展开更多工具。
+- 轮播至少停留 12 秒，长台词会延长停留时间。可以前后切换或暂停。页面不可见、横幅离开视口、进入镜中或系统要求减少动态效果时停止自动切换。镜中台词按 7 个阶段逐步还原，用时约 3.36 秒。
+- 进入 `/admin`，在概览点击「首页轮播图」，或在「设置」顶部编辑。选择桌面或手机，添加、替换、移动、移除图片，再保存该端。支持 `/assets/` 路径和完整图片直链，建议使用 HTTPS。手机端对应 ≤768 像素。每端最多 40 张，地址最长 2048 个字符。清空后仍显示台词和主题背景，选「恢复原图」可取回最初的四张图片。
+- 插件 WebUI 还可以通过已配置的图床选取本机静态图。爱丽丝用 `blog_manage_banner` 管理同一组数据。三处都检查当前端的版本号，409 时保留本地输入，核对最新顺序后再保存。
 
----
+## 安装和迁移
 
-## 🛠️ 项目结构
+1. 升级现有站点前保存 D1 导出、可恢复的代码版本及 Pages 部署 ID。确认当前数据库名和绑定，先在副本演练。不要将数据库、密钥或本地配置提交到仓库。
+2. **已有 2.x 数据库只运行 [0002 增量迁移](./db/0002-reading-room.sql)**。全新空库先运行 [0001 初始化](./db/0001-initial.sql)，再运行 0002。完整执行 SQL 文件，保留触发器的 BEGIN / END 语句块。
+3. 比对下方核验查询的两个结果，确认分类、标签和留言计数，检查外键。通过后发布 3.x，再更新 AstrBot 插件。升级不会重写历史稿件或站点配置。
+4. 若需要降级，先回退调用新接口的插件与 Pages 部署。旧版仍可用增量迁移后的业务表。确需移除派生数据时再运行 [回滚脚本](./db/rollback/0002.sql)，它保留发布凭据表以便安全重试。回滚前再次备份，避免覆盖期间的新数据。
 
-```text
-alice-blog/
-├── public/assets/        # 静态资源（WebP 头图、头像、app.css、app.js）
-├── scripts/
-│   └── build-pages.mjs   # 打包 dist/_worker.js + dist/assets/
-├── src/
-│   ├── index.ts          # Hono 入口与定时同步任务
-│   ├── lib/
-│   │   ├── db.ts         # D1 数据访问层与 Bangumi 同步
-│   │   ├── markdown.ts   # 图注卡片 / 表情包 / Callouts / TOC 渲染器
-│   │   └── types.ts      # TypeScript 类型定义
-│   ├── routes/
-│   │   ├── api.ts        # 公开接口 (/api/public/*) 与管理/插件接口 (/api/v1/*)
-│   │   └── public.ts     # SSR 页面路由与 RSS / Sitemap / Robots
-│   └── views/
-│       ├── layout.ts     # 全局布局与持久化音乐播放器
-│       ├── pages.ts      # 首页、详情、归档、追番、友链、自定义页面
-│       └── admin.ts      # 内置独立管理后台 (/admin)
-└── wrangler.jsonc        # Cloudflare Workers / D1 配置
+```sql
+SELECT published, words, views, comments FROM site_state WHERE id=1;
+SELECT COUNT(*), COALESCE(SUM(word_count),0), COALESCE(SUM(views),0),
+       (SELECT COUNT(*) FROM comments WHERE status='approved') FROM posts WHERE draft=0;
+SELECT kind, COUNT(*) AS labels, SUM(n) AS associations FROM label_counts GROUP BY kind;
+PRAGMA foreign_key_check;
 ```
 
----
+### 构建与测试
 
-## 🚀 本地构建与部署
+建议使用 Node 24。测试使用 Node 内置 SQLite 和合成数据，无需生产凭据。单独构建可用 `npm run build`。
 
-```bash
+```sh
 npm ci
-npm run typecheck
-npm run build
+npm test
+node tests/fixture.mjs --serve
 ```
 
-部署至 **Cloudflare Pages** 时配置：
-- **Build command**: `npm ci && npm run build`
-- **Build output directory**: `dist`
-- **D1 Database Binding**: 变量名 `DB`，绑定到你的 D1 数据库
-- **Environment Variable (Secret)**: `API_KEY`（用于 `/api/v1/*` 鉴权及 `/admin` 登录）
+本地演示监听 `http://127.0.0.1:41783`。测试数据保存在内存中，进程退出后清空。演示服务禁止外部资源和真实追番同步。可与插件测试环境联合运行。安装 Python Playwright 和 Chromium 后，另开终端执行 `python tests/browser_theme.py`，验证原版导航、配色、轮播、动效偏好、多尺寸及正文中心线。
 
----
+### Cloudflare Pages
 
-## 🔌 REST API 概览（`/api/v1/*`）
+- 构建命令为 `npm ci && npm run build`，发布目录为 `dist`。`scripts/build-pages.mjs` 将 Hono 入口打包成 `dist/_worker.js` 并复制 `public` 中的资源。
+- 在 Pages 中配置名为 `DB` 的 D1 绑定和加密变量 `API_KEY`。插件配置中的 `api_key` 与该变量一致。独立部署时请调整站点地址、个人信息、素材和服务配置。
+- `wrangler.jsonc` 提供独立 Worker 的设置。Pages 的 Git 部署与独立 Worker 各自管理绑定和触发方式。后台可手动同步 Bangumi，仅在取得完整、无重复且非空的收藏列表后才用批处理替换旧数据。
 
-所有管理接口需携带 `Authorization: Bearer <API_KEY>`：
+## 缓存、写入和扩展
+
+- `site_state` 记录统计和内容版本，`post_labels`、`label_counts` 用于精确筛选及计数。触发器随内容写入更新派生表。阅读数变化独立累计，不重建全文索引。手工批量导入后可再次执行 0002 进行派生数据重建。
+- 页面使用构建号和内容版本区分缓存。边缘副本有效期为 1 小时，浏览器重新验证。访问新版本时不会误用旧一代页面。发布前端资源时同步更新 `src/lib/version.ts` 和包版本。
+- `POST /api/v1/posts` 支持 `Idempotency-Key` 请求头或 `request_id` 字段。显式标识有效期为 7 天，省略时以内容摘要防重 10 分钟。同标识更换正文返回 409。首次创建返回 201，重复请求返回 200 并标明 `duplicate`。
+- 更新文章传入读取时的 `expected_updated_at`。发生 409 时重新获取原稿，比对后再保存。`GET /api/v1/posts` 支持 `q`、`category`、`tag`、`status=draft|published`、`include_draft=1` 和分页参数。
+- 新页面在 `src/views` 编写视图，在 `src/routes/public.ts` 注册路由。数据访问集中在 `src/lib/db.ts`，外部收藏同步在 `src/lib/bangumi.ts`。新增影响页面的数据源时，为对应业务表添加版本触发器和迁移回滚测试。
+- 场景样式与镜中逻辑在 `public/assets/scene.css`、`mirror.js`。配套插件的 `pages/dashboard` 有对应资源。题字使用 Ma Shan Zheng 和 ZCOOL XiaoWei 的本地字体子集，许可见 `public/assets/OFL-*.txt`。
+
+### D1 用量与故障恢复
+
+- 公开页面通过一条索引查询读取内容版本，再复用缓存。文章上下篇使用发布时间及 ID 联合索引。高频分类和标签走派生表，空路径、未知资源、静态文件、登录页与管理健康检查不会查询 D1。
+- 新的中文子串搜索仍有扫描成本。相同内容版本、关键词与条数的检索在同一实例内合并并缓存两分钟。不要在生产站反复遍历全部文章或标签做回归测试。
+- 达到日读写上限会返回 HTTP 503、`Retry-After` 与明确的 `D1_READ_QUOTA` 或 `D1_WRITE_QUOTA`，预计重置时间为 UTC 零点，即北京时间 08:00。写入受限时允许阅读并暂停非必要计数。读取受限时短暂抑制重复请求。不会自动回放旧版页面，以免显示已经撤下的内容。
+- 需要临时只读副本时，独立核验公开快照、隐藏写入口并设置失效时间。不要将数据库导出或整站快照提交到仓库。恢复时依次核验数据结构、版本行、后台统计与少量公开页面，再恢复写入口。仅检查 `health` 无法确认数据库已恢复。
+- 场景、管理面板配色和轮播编辑器分别使用 `mirror.js`、`appearance.js`、`carousel.js` 及配套样式。配套插件部署独立的资源副本。变更时一起测试并同步。
+
+## 管理接口
+
+管理请求使用 `Authorization: Bearer <API_KEY>`。
 
 - `GET /api/v1/health` / `GET /api/v1/stats` — 健康检查与全站统计
 - `GET|POST /api/v1/posts`、`GET|PUT|DELETE /api/v1/posts/:slug`、`GET /api/v1/posts/search` — 文章全量管理
 - `GET /api/v1/comments`、`POST /api/v1/comments/:id/reply`、`DELETE /api/v1/comments/:id` — 评论巡查与博主回复
 - `GET|POST /api/v1/pages`、`DELETE /api/v1/pages/:slug` — 自定义页面管理
 - `GET|POST /api/v1/widgets`、`DELETE /api/v1/widgets/:key` — 自定义模块管理
-- `GET|PUT /api/v1/settings` — 站点设置热更新
+- `GET|PUT /api/v1/settings` — 站点设置热更新。为兼容原有客户端，旧接口提交空轮播数组仍恢复默认图
+- `GET /api/v1/banners` — 获取桌面和手机的 `items`、`defaults`、`version` 和 `limit`
+- `PUT /api/v1/banners/:device` — 设备为 `desktop` 或 `mobile`。传当前 `version` 和 `action`。`add` 与 `replace` 接受 `url`，编号 `index` 从 1 开始。`move` 使用目标位置 `to`，`delete` 移除指定项，`reset` 恢复默认，`save` 以 `items` 保存整组。只有此接口的空数组代表禁用该端图片。版本过期返回 409
 - `GET|POST /api/v1/friends`、`DELETE /api/v1/friends/:id` — 友链管理
 - `POST /api/v1/anime/sync` — 同步 Bangumi 追番
 

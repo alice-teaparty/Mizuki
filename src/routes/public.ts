@@ -1,6 +1,13 @@
+import type { SiteState } from "../lib/db";
+import { ASSET_VERSION as BUILD } from "../lib/version";
 import { Hono } from "hono";
+import { matchedRoutes } from "hono/route";
+import { cooling, quotaOf, recordLimit } from "../lib/availability";
+import { unavailable, servicePage } from "../views/service";
 import {
   getAdjacentPosts,
+  getState,
+  positiveInt,
   getAllAnime,
   getAllFriends,
   getPostBySlug,
@@ -23,12 +30,13 @@ import {
   renderPostListPage,
 } from "../views/pages";
 
-export const publicRoutes = new Hono<{ Bindings: Env }>();
+export const publicRoutes = new Hono<{ Bindings: Env; Variables: { state: SiteState } }>();
 
 // 屏蔽高频爬虫与采集脚本（保留常规浏览器与正常访客），防止扫遍 900+ 篇文章耗尽 D1 免费行读取额度
 const BAD_BOT_RE =
   /Bytespider|GPTBot|ClaudeBot|CCBot|PetalBot|AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|Amazonbot|meta-externalagent|YandexBot|Sogou|360Spider|Baiduspider|Scrapy|python-requests|Go-http-client|HeadlessChrome|PhantomJS|MegaIndex|Barkrowler|ZoominfoBot|Seekport|ImagesiftBot|FacebookBot|Twitterbot|LinkedInBot/i;
 
+publicRoutes.get("/favicon.ico", (c) => c.redirect("/assets/watch.png", 302));
 publicRoutes.get("/robots.txt", (c) => {
   return c.text(
     [
@@ -51,6 +59,7 @@ publicRoutes.get("/robots.txt", (c) => {
       "Disallow: /admin",
       "Disallow: /random",
       "Crawl-delay: 10",
+      `Sitemap: ${new URL(c.req.url).origin}/sitemap.xml`,
       "",
     ].join("\n"),
     200,
@@ -58,67 +67,67 @@ publicRoutes.get("/robots.txt", (c) => {
   );
 });
 
-// Cloudflare 边缘 Cache API 强力缓存公开 HTML 页面（写入/评论时自动精准清理）
+// All isolates read the same D1 generation. A late cache.put can only populate
+// its original generation. Browsers revalidate; edge entries have their own TTL.
 publicRoutes.use("*", async (c, next) => {
   const path = c.req.path;
-  const ua = c.req.header("user-agent") || "";
-  if (BAD_BOT_RE.test(ua)) {
-    return c.text("Forbidden", 403);
+  if (BAD_BOT_RE.test(c.req.header("user-agent") || "")) return c.text("Forbidden", 403);
+  if (path.startsWith("/api/")) return c.json({error:"接口不存在"}, 404);
+  if (!["GET", "HEAD"].includes(c.req.method) || path === "/admin" || path === "/atom.xml") return next();
+  // Ignore unknown routes and missing files without opening a D1 connection.
+  if (!matchedRoutes(c).some(({ method, path }) => method === "GET" && path !== "/*" && path !== "*")) return next();
+  const kind = cooling(c.env.DB);
+  if (kind) return unavailable(false, kind);
+  const state = await getState(c.env.DB);
+  c.set("state", state);
+  if (path === "/random") return next();
+  if (/^\/page\//.test(path) && (!/^\/page\/[1-9]\d{0,6}$/.test(path) || Number(path.slice(6)) > Math.max(1, Math.ceil(state.postCount / 12)))) {
+    return c.html(servicePage("这一页没有手札。", true), 404);
   }
-  if (
-    c.req.method !== "GET" ||
-    path === "/random" ||
-    path === "/admin" ||
-    path === "/robots.txt" ||
-    path.startsWith("/api/")
-  ) {
-    return next();
-  }
-  const cache = (caches as unknown as { default?: Cache }).default;
-  // 归一化缓存键：忽略无关查询参数，并附带部署版本号确保发版后立即生效
-  const urlObj = new URL(c.req.url);
-  const pageQ = urlObj.searchParams.get("page");
-  const normUrl =
-    (path.startsWith("/category/") || path.startsWith("/tag/")) && pageQ
-      ? `${urlObj.origin}${path}?page=${encodeURIComponent(pageQ)}&__cv=11`
-      : `${urlObj.origin}${path}?__cv=11`;
-  const cacheKey = new Request(normUrl, { method: "GET" });
-  if (cache) {
-    const hit = await cache.match(cacheKey);
-    if (hit) return hit;
-  }
-  await next();
-  if (c.res.status === 200) {
-    let ttl = 900; // 首页/分页 15 分钟（发文自动清缓存）
-    if (path.startsWith("/posts/")) ttl = 21600; // 文章详情 6 小时（改文/评论自动清缓存）
-    else if (
-      path === "/archive" ||
-      path === "/sitemap.xml" ||
-      path === "/rss.xml" ||
-      path === "/anime" ||
-      path === "/friends" ||
-      path.startsWith("/category/") ||
-      path.startsWith("/tag/")
-    ) {
-      ttl = 3600; // 归档/分类/标签/订阅 1 小时
+  const url = new URL(c.req.url);
+  url.search = "";
+  if (/^\/(category|tag)\//.test(path)) url.searchParams.set("page", String(positiveInt(c.req.query("page"), 1)));
+  url.searchParams.set("__cv", BUILD + "-" + state.revision);
+  const key = new Request(url);
+  const cache = (globalThis.caches as unknown as { default?: Cache })?.default;
+  const hit = cache && await cache.match(key).catch(() => undefined);
+  if (hit) c.res = new Response(hit.body, hit);
+  else {
+    await next();
+    if (c.res.status !== 200) return;
+    if (cache && c.req.method === "GET") {
+      const copy = c.res.clone();
+      const headers = new Headers(copy.headers);
+      // Content writes change the generation immediately. Views and likes are
+      // refreshed separately on detail pages, so the same revision can live longer.
+      headers.set("Cache-Control", "public, max-age=3600");
+      c.executionCtx.waitUntil(cache.put(key, new Response(copy.body, { headers })).catch(() => undefined));
     }
-    const headers = new Headers(c.res.headers);
-    headers.set(
-      "Cache-Control",
-      `public, max-age=120, s-maxage=${ttl}, stale-while-revalidate=3600`
-    );
-    const resp = new Response(c.res.body, { status: c.res.status, headers });
-    c.res = resp.clone();
-    if (cache) {
-      c.executionCtx?.waitUntil?.(cache.put(cacheKey, resp));
-    }
+  }
+  c.header("Cache-Control", "no-cache, max-age=0, must-revalidate");
+  c.header("X-Tea-Cache", hit ? "HIT" : "MISS");
+  if (c.req.method === "GET" && path.startsWith("/posts/") && c.res.status === 200 &&
+      !/prefetch|prerender/i.test((c.req.header("Sec-Purpose") || "") + " " + (c.req.header("Purpose") || "")) &&
+      !/bot\b|crawler|spider|preview|feedfetcher/i.test(c.req.header("user-agent") || "") && !cooling(c.env.DB, true)) {
+    let slug: string;
+    try { slug = decodeURIComponent(path.slice(7)); } catch { return; }
+    // An unavailable counter must never turn an already rendered page into an error.
+    c.executionCtx.waitUntil((async () => {
+      try {
+        await c.env.DB.prepare("UPDATE posts SET views=views+1 WHERE slug=? AND draft=0").bind(slug).run();
+      } catch (err) {
+        const kind = quotaOf(err);
+        if (kind) recordLimit(c.env.DB, kind);
+        else console.warn("[tea] view counter unavailable");
+      }
+    })());
   }
 });
 
 async function renderHomeOrPage(c: any, page: number) {
   const [sidebar, list] = await Promise.all([
-    getSidebarData(c.env.DB),
-    listPosts(c.env.DB, { page, limit: 12 }),
+    getSidebarData(c.env.DB, c.get("state")),
+    listPosts(c.env.DB, { state: c.get("state"), page, limit: 12 }),
   ]);
   const bodyHtml = renderPostListPage({
     posts: list.posts,
@@ -142,27 +151,29 @@ async function renderHomeOrPage(c: any, page: number) {
 }
 
 publicRoutes.get("/", (c) => renderHomeOrPage(c, 1));
-publicRoutes.get("/page/:n", (c) => renderHomeOrPage(c, Math.max(1, Number(c.req.param("n")) || 1)));
+publicRoutes.get("/page/:n", (c) => renderHomeOrPage(c, positiveInt(c.req.param("n"), 1)));
 
-// 🎲 随缘品茶：随机逛一篇历史文章（使用 COUNT + OFFSET 避免 ORDER BY RANDOM() 全表扫描）
+// Try a uniformly random primary key. Holes and drafts use the exact uniform
+// fallback. A full history in a dense table usually needs only two row reads.
 publicRoutes.get("/random", async (c) => {
-  const cntRow = await c.env.DB.prepare("SELECT COUNT(*) as cnt FROM posts WHERE draft = 0").first<{ cnt: number }>();
-  const total = cntRow?.cnt || 0;
+  const total = c.get("state").postCount;
   if (!total) return c.redirect("/", 302);
-  const offset = Math.floor(Math.random() * total);
-  const row = await c.env.DB.prepare(
-    "SELECT slug FROM posts WHERE draft = 0 LIMIT 1 OFFSET ?"
-  ).bind(offset).first<{ slug: string }>();
-  if (!row) return c.redirect("/", 302);
-  return c.redirect(`/posts/${encodeURIComponent(row.slug)}`, 302);
+  const direct = await c.env.DB.prepare(
+    "SELECT slug FROM posts WHERE id = (SELECT 1 + abs(random() % max(id)) FROM posts) AND draft=0"
+  ).first<{ slug: string }>();
+  const row = direct ?? await c.env.DB.prepare(
+    "SELECT slug FROM posts WHERE draft=0 LIMIT 1 OFFSET ?"
+  ).bind(Math.floor(Math.random() * total)).first<{ slug: string }>();
+  c.header("Cache-Control", "no-store");
+  return c.redirect(row ? `/posts/${encodeURIComponent(row.slug)}` : "/", 302);
 });
 
 publicRoutes.get("/category/:cat", async (c) => {
-  const category = decodeURIComponent(c.req.param("cat"));
-  const page = Math.max(1, Number(c.req.query("page")) || 1);
+  const category = c.req.param("cat");
+  const page = positiveInt(c.req.query("page"), 1);
   const [sidebar, list] = await Promise.all([
-    getSidebarData(c.env.DB),
-    listPosts(c.env.DB, { page, limit: 12, category }),
+    getSidebarData(c.env.DB, c.get("state")),
+    listPosts(c.env.DB, { state: c.get("state"), page, limit: 12, category }),
   ]);
   const bodyHtml = renderPostListPage({
     posts: list.posts,
@@ -176,7 +187,7 @@ publicRoutes.get("/category/:cat", async (c) => {
   return c.html(
     renderLayout({
       title: `分类：${category}`,
-      canonicalPath: `/category/${encodeURIComponent(category)}`,
+      canonicalPath: `/category/${encodeURIComponent(category)}` + (page > 1 ? `?page=${page}` : ""),
       activeNav: `cat:${category}`,
       compactHero: true,
       heroTitle: category,
@@ -188,11 +199,11 @@ publicRoutes.get("/category/:cat", async (c) => {
 });
 
 publicRoutes.get("/tag/:tag", async (c) => {
-  const tag = decodeURIComponent(c.req.param("tag"));
-  const page = Math.max(1, Number(c.req.query("page")) || 1);
+  const tag = c.req.param("tag");
+  const page = positiveInt(c.req.query("page"), 1);
   const [sidebar, list] = await Promise.all([
-    getSidebarData(c.env.DB),
-    listPosts(c.env.DB, { page, limit: 12, tag }),
+    getSidebarData(c.env.DB, c.get("state")),
+    listPosts(c.env.DB, { state: c.get("state"), page, limit: 12, tag }),
   ]);
   const bodyHtml = renderPostListPage({
     posts: list.posts,
@@ -206,7 +217,7 @@ publicRoutes.get("/tag/:tag", async (c) => {
   return c.html(
     renderLayout({
       title: `标签：#${tag}`,
-      canonicalPath: `/tag/${encodeURIComponent(tag)}`,
+      canonicalPath: `/tag/${encodeURIComponent(tag)}` + (page > 1 ? `?page=${page}` : ""),
       activeNav: `tag:${tag}`,
       compactHero: true,
       heroTitle: `#${tag}`,
@@ -218,9 +229,9 @@ publicRoutes.get("/tag/:tag", async (c) => {
 });
 
 publicRoutes.get("/posts/:slug", async (c) => {
-  const slug = decodeURIComponent(c.req.param("slug"));
+  const slug = c.req.param("slug");
   const [sidebar, post] = await Promise.all([
-    getSidebarData(c.env.DB),
+    getSidebarData(c.env.DB, c.get("state"), true),
     getPostBySlug(c.env.DB, slug),
   ]);
   if (!post || post.draft) {
@@ -235,17 +246,12 @@ publicRoutes.get("/posts/:slug", async (c) => {
     );
   }
 
-  // 异步累加阅读量（不阻塞响应）
-  c.executionCtx?.waitUntil?.(
-    c.env.DB.prepare("UPDATE posts SET views = views + 1 WHERE id = ?").bind(post.id).run()
-  );
-
   const [comments, adjacent] = await Promise.all([
     getPostComments(c.env.DB, post.id),
     getAdjacentPosts(c.env.DB, post.published_at, post.id),
   ]);
 
-  const { bodyHtml, tocSidebarHtml } = renderPostDetailPage({
+  const { bodyHtml } = renderPostDetailPage({
     post: { ...post, views: (post.views || 0) + 1 },
     comments,
     commentsEnabled: sidebar.settings.comments_enabled,
@@ -263,14 +269,13 @@ publicRoutes.get("/posts/:slug", async (c) => {
       hideHeroText: true,
       sidebar,
       bodyHtml,
-      extraSidebarHtml: tocSidebarHtml,
     })
   );
 });
 
 publicRoutes.get("/archive", async (c) => {
   const [sidebar, rows] = await Promise.all([
-    getSidebarData(c.env.DB),
+    getSidebarData(c.env.DB, c.get("state")),
     c.env.DB.prepare(
       "SELECT slug, title, category, published_at FROM posts WHERE draft = 0 ORDER BY published_at DESC, id DESC"
     ).all<{ slug: string; title: string; category: string; published_at: string }>(),
@@ -291,7 +296,7 @@ publicRoutes.get("/archive", async (c) => {
 
 publicRoutes.get("/anime", async (c) => {
   const [sidebar, items] = await Promise.all([
-    getSidebarData(c.env.DB),
+    getSidebarData(c.env.DB, c.get("state")),
     getAllAnime(c.env.DB),
   ]);
   return c.html(
@@ -310,7 +315,7 @@ publicRoutes.get("/anime", async (c) => {
 
 publicRoutes.get("/friends", async (c) => {
   const [sidebar, friends] = await Promise.all([
-    getSidebarData(c.env.DB),
+    getSidebarData(c.env.DB, c.get("state")),
     getAllFriends(c.env.DB),
   ]);
   return c.html(
@@ -328,9 +333,9 @@ publicRoutes.get("/friends", async (c) => {
 });
 
 publicRoutes.get("/p/:slug", async (c) => {
-  const slug = decodeURIComponent(c.req.param("slug"));
+  const slug = c.req.param("slug");
   const [sidebar, page] = await Promise.all([
-    getSidebarData(c.env.DB),
+    getSidebarData(c.env.DB, c.get("state")),
     c.env.DB.prepare("SELECT * FROM custom_pages WHERE slug = ? AND enabled = 1")
       .bind(slug)
       .first<CustomPage>(),
@@ -362,13 +367,13 @@ publicRoutes.get("/p/:slug", async (c) => {
 });
 
 // 内置后台
-publicRoutes.get("/admin", (c) => c.html(renderAdminHtml()));
+publicRoutes.get("/admin", (c) => c.html(renderAdminHtml(), 200, { "Cache-Control": "no-store" }));
 
 // RSS / Atom / Sitemap / Robots
 publicRoutes.get("/rss.xml", async (c) => {
   const [s, list] = await Promise.all([
     getSiteSettings(c.env.DB),
-    listPosts(c.env.DB, { page: 1, limit: 30 }),
+    listPosts(c.env.DB, { state: c.get("state"), page: 1, limit: 30 }),
   ]);
   const items = list.posts
     .map(
@@ -395,32 +400,46 @@ publicRoutes.get("/rss.xml", async (c) => {
 
 publicRoutes.get("/atom.xml", (c) => c.redirect("/rss.xml", 302));
 
+const sitemapSize = 5000;
+const xmlHeaders = { "Content-Type": "application/xml; charset=utf-8" };
+const ns = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
+const declaration = '<?xml version="1.0" encoding="UTF-8"?>';
 publicRoutes.get("/sitemap.xml", async (c) => {
-  const [s, rows] = await Promise.all([
-    getSiteSettings(c.env.DB),
-    c.env.DB.prepare("SELECT slug, updated_at FROM posts WHERE draft = 0 ORDER BY published_at DESC LIMIT 1000").all<{
-      slug: string;
-      updated_at: string;
-    }>(),
-  ]);
-  const urls = [
-    `<url><loc>${escapeHtml(s.site_url)}/</loc></url>`,
-    `<url><loc>${escapeHtml(s.site_url)}/archive</loc></url>`,
-    `<url><loc>${escapeHtml(s.site_url)}/anime</loc></url>`,
-    `<url><loc>${escapeHtml(s.site_url)}/friends</loc></url>`,
-    ...(rows.results || []).map(
-      (r) =>
-        `<url><loc>${escapeHtml(`${s.site_url}/posts/${encodeURIComponent(r.slug)}`)}</loc><lastmod>${escapeHtml((r.updated_at || "").slice(0, 10))}</lastmod></url>`
-    ),
-  ].join("\n");
-  return c.body(
-    `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`,
-    200,
-    { "Content-Type": "application/xml; charset=utf-8" }
-  );
-});
-
-publicRoutes.get("/robots.txt", async (c) => {
+  const pages = Math.ceil(c.get("state").postCount / sitemapSize);
+  if (pages <= 1) return renderSitemap(c.env.DB, 1);
   const s = await getSiteSettings(c.env.DB);
-  return c.text(`User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: ${s.site_url}/sitemap.xml\n`);
+  const links = Array.from({ length: pages }, (_, i) =>
+    `<sitemap><loc>${escapeHtml(s.site_url)}/sitemap/${i+1}.xml</loc></sitemap>`).join("\n");
+  return c.body(`${declaration}<sitemapindex ${ns}>${links}</sitemapindex>`, 200, xmlHeaders);
+});
+publicRoutes.get("/sitemap/:part", async (c) => {
+  const page = Number(/^(\d+)\.xml$/.exec(c.req.param("part"))?.[1]);
+  if (!page || page > Math.ceil(c.get("state").postCount / sitemapSize)) return c.text("Not found", 404);
+  return renderSitemap(c.env.DB, page);
+});
+async function renderSitemap(db: D1Database, page: number) {
+  type Link = { slug: string; updated_at: string };
+  const [s, rows, extra] = await Promise.all([
+    getSiteSettings(db),
+    db.prepare("SELECT slug,updated_at FROM posts WHERE draft=0 ORDER BY published_at DESC,id DESC LIMIT ? OFFSET ?")
+      .bind(sitemapSize, (page - 1) * sitemapSize).all<Link>(),
+    page === 1 ? db.prepare("SELECT slug,updated_at FROM custom_pages WHERE enabled=1 ORDER BY id").all<Link>() : { results: [] },
+  ]);
+  const url = (path: string, date = "") => `<url><loc>${escapeHtml(s.site_url + path)}</loc>${date ? "<lastmod>" + escapeHtml(date.slice(0, 10)) + "</lastmod>" : ""}</url>`;
+  const urls = [
+    ...(page === 1 ? ["/", "/archive", "/anime", "/friends"].map(path => url(path)) : []),
+    ...extra.results.map(r => url("/p/" + encodeURIComponent(r.slug), r.updated_at)),
+    ...rows.results.map(r => url("/posts/" + encodeURIComponent(r.slug), r.updated_at)),
+  ];
+  return new Response(`${declaration}<urlset ${ns}>${urls.join("\n")}</urlset>`, { headers: xmlHeaders });
+}
+
+// Catch unrecognised URLs explicitly. Do not serve the home page as a soft 404.
+publicRoutes.get("*", async (c) => {
+  if (c.req.path.startsWith("/api/")) return c.json({ error: "接口不存在" }, 404);
+  if (c.env.ASSETS && /\.[a-z\d]{1,10}$/i.test(c.req.path)) {
+    const asset = await c.env.ASSETS.fetch(c.req.raw);
+    if (asset.status !== 404) return asset;
+  }
+  return c.html(servicePage("你找的页面好像被爱丽丝藏进红茶罐里了。", true), 404, { "Cache-Control": "no-store" });
 });
