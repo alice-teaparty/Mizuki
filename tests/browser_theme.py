@@ -105,46 +105,95 @@ def run():
             page.reload()
             page.mouse.move(2, 88)
             expect(counter).to_have_text("1 / 4")
-            page.wait_for_timeout(10800)
+            expect(page.locator(".tea-crest")).to_be_visible()
+            page.wait_for_timeout(12300)
             expect(counter).to_have_text("1 / 4", timeout=500)
-            expect(counter).to_have_text("2 / 4", timeout=4800)
+            expect(counter).to_have_text("2 / 4", timeout=6000)
             page.click("[data-pause]")
             page.click("[data-next]")
             expect(counter).to_have_text("3 / 4")
-            page.click("[data-mirror]")
-            expect(page.locator(".through.disturbed")).to_be_visible()
-            page.wait_for_timeout(2150)
-            expect(page.locator(".through.disturbed")).to_be_visible()
-            expect(speech).to_have_text("你在找谁？")
-            page.click("[data-dialogue]")
-            expect(speech).to_have_text("镜子里还有一个空位。")
-            page.click("#btn-dark")
-            expect(speech).to_have_text("镜子里还有一个空位。")
-            page.click("#btn-fx")
-            expect(speech).to_have_text("镜子里还有一个空位。")
-            expect(page.locator("[data-mirror]")).to_have_attribute(
-                "aria-pressed", "true"
-            )
-            page.keyboard.press("Escape")
-            expect(page.locator(".through")).to_have_count(0)
-            expect(counter).to_have_text("3 / 4")
-            page.click("#rail-fx")
-            page.wait_for_timeout(12600)
-            expect(counter).to_have_text("3 / 4", timeout=500)
             page.reload()
             expect(page.locator("[data-pause]")).to_have_attribute(
                 "aria-label", "继续轮播"
             )
+            page.click("[data-pause]")
+            page.mouse.move(2, 88)
+            page.click("#btn-dark")
+            scene = page.locator("#scene")
+            expect(counter).to_have_text("1 / 3")
+            expect(speech).to_have_text("你来啦。白兔先生刚刚坐下。")
+            expect(page.locator("#book-ink")).to_have_attribute("aria-pressed", "false")
+            page.click("#btn-hue")
+            page.click("#book-ink")
+            ink = re.compile(r"inked")
+            expect(root).to_have_class(ink)
+            expect(page.locator("#restore-ink")).to_be_visible()
+            assert "MirrorInk" in page.locator(".filter-pill").first.evaluate(
+                "el => getComputedStyle(el).fontFamily"
+            )
+            expect(root).not_to_have_class(ink, timeout=8000)
+            expect(scene).to_have_attribute("data-phase", "0")
+            expect(scene).to_have_attribute("data-phase", "1", timeout=7400)
+            expect(speech).to_have_text("你也看见他了，对吧？")
+            expect(scene).to_have_attribute("data-phase", "2", timeout=4000)
+            expect(root).to_have_class(ink)
+            expect(page.locator("#words .corrupt")).to_have_count(1)
+            expect(scene).to_have_attribute("data-phase", "4", timeout=7500)
+            expect(page.locator("[data-brand-name]")).to_have_text("奈亚的茶会")
+            expect(scene).to_have_attribute("data-phase", "6", timeout=7500)
+            expect(root).not_to_have_class(ink)
+            expect(speech).to_have_text("爱丽丝？那是你的名字呀。")
+            expect(scene).to_have_attribute("data-phase", "0", timeout=7500)
+            expect(counter).to_have_text("2 / 3", timeout=5500)
+            print(
+                "PASS day rotation, persistent pause, automatic night scene, full-page ink and automatic recovery"
+            )
+            page.click("#btn-hue")
+            page.click("#book-slow")
+            page.click("#book-auto")
+            page.keyboard.press("Escape")
+            page.click("[data-mirror]")
+            page.wait_for_timeout(3100)
+            expect(scene).to_have_attribute("data-phase", "1", timeout=300)
+            expect(scene).to_have_attribute("data-phase", "2", timeout=2500)
+            page.click("[data-pause]")
+            page.click("[data-dialogue]")
+            expect(scene).to_have_attribute("data-phase", "3")
+            expect(root).to_have_class(ink)
+            page.keyboard.press("Escape")
+            expect(scene).to_have_attribute("data-phase", "0")
+            expect(root).not_to_have_class(ink)
+            page.click("#btn-hue")
+            page.click("#book-gallery")
+            expect(counter).to_have_text("1 / 4")
+            page.keyboard.press("Escape")
+            page.click("[data-next]")
+            expect(counter).to_have_text("2 / 4")
+            page.click("[data-mirror]")
+            expect(scene).to_have_attribute("data-phase", "1")
+            page.keyboard.press("Escape")
+            expect(counter).to_have_text("2 / 4")
+            page.reload()
+            for key, value in [
+                ("slow", "true"),
+                ("auto", "false"),
+                ("gallery", "false"),
+                ("ink", "false"),
+            ]:
+                expect(page.locator("#book-" + key)).to_have_attribute(
+                    "aria-pressed", value
+                )
             page.emulate_media(reduced_motion="reduce")
             expect(page.locator("#btn-fx")).to_be_disabled()
             expect(page.locator("#wonderland-canvas")).to_be_hidden()
             page.click("[data-mirror]")
-            expect(speech).to_have_text("你在找谁？")
-            expect(page.locator(".disturbed")).to_have_count(0)
+            expect(scene).to_have_attribute("data-phase", "6")
+            expect(speech).to_have_text("爱丽丝？那是你的名字呀。")
             page.keyboard.press("Escape")
             page.emulate_media(reduced_motion="no-preference")
+            page.click("#btn-dark")
             print(
-                "PASS slow rotation, 3.36 s mirror dialogue, pause, theme change, escape, reduced motion and persistence"
+                "PASS slow mode, manual controls, Escape, optional night carousel, stored settings and reduced motion"
             )
             settings(
                 {
@@ -177,7 +226,7 @@ def run():
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 assert center("#hero-title") < 1
                 clearance = page.evaluate(
-                    "document.querySelector('.hero-tools').getBoundingClientRect().top-document.querySelector('.hero-line span').getBoundingClientRect().bottom"
+                    "document.querySelector('#scene .controls').getBoundingClientRect().top-document.querySelector('#scene .storyline').getBoundingClientRect().bottom"
                 )
                 assert clearance >= 0, (w, h, clearance)
                 if w <= 768:
@@ -188,6 +237,28 @@ def run():
             print(
                 "PASS failed image skipped, different list lengths, long dialogue at 8 sizes"
             )
+            page.set_viewport_size({"width": 1440, "height": 920})
+            page.evaluate("window.testPjax = true")
+            page.locator(".post-card-title a").first.click()
+            expect(page.locator("body")).to_have_class(re.compile("is-article-page"))
+            assert page.evaluate("window.testPjax")
+            page.click("#btn-hue")
+            page.click("#book-ink")
+            expect(root).to_have_class(ink)
+            assert "MirrorInk" in page.locator(".prose p").first.evaluate(
+                "el=>getComputedStyle(el).fontFamily"
+            )
+            page.click("#rail-zen")
+            expect(root).not_to_have_class(ink)
+            page.click("#rail-zen")
+            page.click("#btn-hue")
+            page.click("#book-ink")
+            expect(root).to_have_class(ink)
+            page.click(".brand")
+            expect(scene).to_be_visible()
+            expect(root).not_to_have_class(ink)
+            assert page.evaluate("window.testPjax")
+            print("PASS PJAX, article-only ink, focus mode and reset on navigation")
             page.goto(ORIGIN + "/posts/tea-0")
             for w in [320, 390, 768, 1024, 1440, 1920]:
                 page.set_viewport_size({"width": w, "height": 918})

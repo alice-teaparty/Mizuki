@@ -42,6 +42,7 @@ const teaStore = (() => {
       if (!Number.isFinite(hue)) return;
       root.style.setProperty('--hue', String(hue));
       if (remember) teaStore.setItem(key(), hue);
+      root.classList.toggle('custom', isNight() && teaStore.getItem(key()) !== null);
       hueSlider.value = String(hue);
       $('hue-val').textContent = hue + '°';
       dots.forEach(dot => dot.setAttribute('aria-pressed', String(+dot.dataset.hue === hue)));
@@ -794,6 +795,13 @@ const teaStore = (() => {
       fab.classList.remove('collapsed');
       if (!requested) { requested = true; loadTracks(); }
     }
+    const shortcut = document.getElementById('menu-music');
+    if (shortcut) shortcut.onclick = () => {
+      document.getElementById('hue-popover')?.classList.remove('open');
+      document.getElementById('btn-hue')?.setAttribute('aria-expanded','false');
+      expand();
+      coverEl.focus({preventScroll:true});
+    };
     coverEl.onclick = expand;
     coverEl.onkeydown = event => {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); expand(); }

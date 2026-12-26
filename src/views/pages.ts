@@ -45,7 +45,7 @@ function extractFallbackCover(p: Post): string {
   const content = p.content || "";
   const m = content.match(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/);
   if (m && m[1] && !m[1].includes("#meme")) return m[1];
-  return `/assets/banner-d${(Math.abs(Number(p.id) || 0) % 4) + 1}.webp`;
+  return `/assets/sen-cover${Math.abs(Number(p.id) || 0) % 6}.webp`;
 }
 
 export function renderPostListPage(opts: {
@@ -94,7 +94,7 @@ export function renderPostListPage(opts: {
           const postUrl = `/posts/${encodeURIComponent(p.slug)}`;
           return `<article class="card post-card${hasExplicitCover ? "" : " no-explicit-cover"}">
             <a class="post-card-cover" href="${postUrl}" tabindex="-1" aria-hidden="true">
-              <img src="${escapeHtml(cardCover)}" alt="${escapeHtml(p.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/banner-d${(Math.abs(Number(p.id) || 0) % 4) + 1}.webp'" />
+              <img src="${escapeHtml(cardCover)}" alt="${escapeHtml(p.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/sen-cover${Math.abs(Number(p.id) || 0) % 6}.webp'" />
               ${p.pinned ? '<span class="post-cover-pin">置顶</span>' : ""}
               ${p.mood ? `<span class="post-cover-mood">${escapeHtml(p.mood)}</span>` : ""}
             </a>
