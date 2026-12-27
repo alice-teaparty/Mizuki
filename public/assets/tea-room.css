@@ -649,6 +649,12 @@ html.inked .navbar .brand span {
 html.inked .navbar .nav-link {
   white-space: nowrap;
 }
+/* Keep the opened navigation and audio controls usable throughout the loop. */
+html.inked body :is(.nav-links.mobile-open, .music-fab:not(.collapsed)),
+html.inked body :is(.nav-links.mobile-open, .music-fab:not(.collapsed)) :not(svg, svg *) {
+  font-family: var(--font-sans, system-ui) !important;
+  text-shadow: none !important;
+}
 html.inked
   :is(
     .post-card-title,

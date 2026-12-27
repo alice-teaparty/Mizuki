@@ -2167,3 +2167,190 @@
 #scene.sleeping * {
   animation-play-state: paused !important;
 }
+
+/* The engraving is anchored to the name. Its two halves open from the eye. */
+.mirror-seal,
+#mirror-veil {
+  display: none;
+  pointer-events: none;
+  user-select: none;
+}
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html.dark:not(.still) .wordmark .mirror-seal {
+    display: block;
+    position: absolute;
+    width: 132%;
+    height: auto;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    color: #edbd85;
+    opacity: 0;
+    transform: scale(0.88, 0.68);
+    transition:
+      opacity 1.5s,
+      transform 2.3s ease-in-out,
+      color 2s;
+  }
+  html.dark:not(.still) .through .wordmark .mirror-seal {
+    opacity: 0.91;
+    transform: scale(1);
+  }
+  html.dark.faceless:not(.still) .through .wordmark .mirror-seal {
+    color: #f27464;
+    transform: scale(1.04, 1.08);
+  }
+  html.dark:not(.still) #scene[data-phase="6"] .wordmark .mirror-seal {
+    opacity: 0;
+    transform: scale(1.09, 0.72);
+    transition-duration: 2.25s;
+  }
+  .mirror-gaze {
+    transform-origin: 310px 41px;
+    transform: scaleY(0.035);
+    transition: transform 1.35s ease-in-out;
+  }
+  .through:not([data-phase="6"]) .mirror-gaze {
+    transform: scaleY(1);
+    transition-duration: var(--reveal);
+  }
+  /* Set the animated offset on the parent so both SVG use instances inherit it. */
+  .briar-arc {
+    stroke-dasharray: 1;
+  }
+  .mirror-briars {
+    opacity: 0.76;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset var(--reveal) ease-in-out;
+  }
+  .through:not([data-phase="6"]) .mirror-briars {
+    stroke-dashoffset: 0;
+  }
+
+  /* Two transparent ink plates spread across the viewport, then recede.
+     A fixed, clipped parent keeps them independent of the scrollable page. */
+  :where(html.dark[data-phase]:not(.still) body:not(.zen-mode)) #mirror-veil {
+    display: block;
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    z-index: 65;
+    --reach: -88%;
+    --bleed-time: 1.75s;
+    opacity: 0;
+    background: radial-gradient(ellipse 70% 81% at 50% 40%, transparent 38%, #28030f47 76%, #11000aba);
+    transition: opacity var(--bleed-time) ease-in-out;
+  }
+  #mirror-veil::before,
+  #mirror-veil::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    width: clamp(82px, 20vw, 414px);
+    background: url(./sen-bleed.webp) center / 100% 100% no-repeat;
+    mask-image: linear-gradient(black 35%, #0007 57%, #0009 71%, black 94%);
+    transform: translateX(var(--reach));
+    transition: transform var(--bleed-time) cubic-bezier(0.4, 0.05, 0.42, 1);
+  }
+  #mirror-veil::before {
+    left: 0;
+  }
+  #mirror-veil::after {
+    right: 0;
+    transform: rotate(180deg) translateX(var(--reach));
+  }
+  html:is([data-phase="1"], [data-phase="2"], [data-phase="3"], [data-phase="4"], [data-phase="5"])
+    #mirror-veil {
+    --reach: -14%;
+    --bleed-time: 2.35s;
+    opacity: 0.53;
+  }
+  html.ink-enabled:is([data-phase="1"], [data-phase="5"]) #mirror-veil {
+    --reach: -4%;
+    opacity: 0.88;
+  }
+  html.slow:is([data-phase="1"], [data-phase="5"]) #mirror-veil {
+    --bleed-time: 3.35s;
+  }
+  @media (max-width: 768px) {
+    #mirror-veil::before,
+    #mirror-veil::after {
+      mask-image: linear-gradient(black 27%, #0005 43%, #0003 61%, #0009 78%, black);
+    }
+  }
+  html.dark.ink-enabled:not(.still) #scene[data-phase="1"] .wordmark :is(.proper, .plainlogo) {
+    animation: ink-offset var(--sen-beat) ease-in both;
+  }
+  html.dark.inked:not(.still) .wordmark .lostname {
+    animation: ink-return 1.9s ease-out both;
+  }
+  html.dark.inked:not(.still)[data-phase="5"] .wordmark .lostname {
+    animation: ink-offset var(--sen-beat) ease-in both;
+  }
+  /* Fade just the printed lines across the font change. Images and controls
+     remain in place and no article content is copied into the effect. */
+  html.dark.ink-enabled:is([data-phase="1"], [data-phase="5"]) {
+    --sen-lettering: sen-lift 780ms ease-in calc(var(--sen-beat) - 780ms) forwards;
+  }
+  html.dark.ink-enabled:is([data-phase="2"], [data-phase="6"]) {
+    --sen-lettering: sen-settle 1.15s ease-out both;
+  }
+  html.sen-held {
+    --sen-play: paused;
+  }
+  html.dark.ink-enabled[data-phase]:not([data-phase="0"], .still)
+    :is(
+      .brand span,
+      .nav-links:not(.mobile-open) .nav-link,
+      .story-copy,
+      .profile-name,
+      .profile-bio,
+      .post-card-title,
+      .post-desc,
+      .filter-options,
+      .sidebar .card-title
+    ) {
+    animation: var(--sen-lettering, none);
+    animation-play-state: var(--sen-play, running);
+  }
+  #scene .wordmark > * {
+    animation-play-state: var(--sen-play, running);
+  }
+  @keyframes sen-lift {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0.44;
+      translate: 0 -1px;
+    }
+  }
+  @keyframes sen-settle {
+    from {
+      opacity: 0.44;
+      translate: 0 1px;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes ink-offset {
+    0%,
+    43% {
+      filter: none;
+    }
+    100% {
+      filter: drop-shadow(-5px 2px 0 #be242bbd) drop-shadow(4px -1px 0 #db966385) blur(0.6px);
+    }
+  }
+  @keyframes ink-return {
+    from {
+      letter-spacing: 0.2em;
+      filter: blur(2px) drop-shadow(9px 1px #c81232);
+    }
+    to {
+      letter-spacing: 0.07em;
+      filter: none;
+    }
+  }
+}

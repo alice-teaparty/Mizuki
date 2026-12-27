@@ -219,11 +219,11 @@ export function renderLayout(opts: LayoutOptions): string {
     </div>
     <div class="story-settings" aria-label="茶会演出">
       <button id="book-auto" type="button" aria-pressed="true">夜间自动入镜</button>
-      <button id="book-ink" type="button" aria-pressed="false">全页乱码</button>
-      <button id="book-slow" type="button" aria-pressed="false">慢速演出</button>
+      <button id="book-ink" type="button" aria-pressed="true">全页乱码</button>
+      <button id="book-slow" type="button" aria-pressed="true">慢速演出</button>
       <button id="book-gallery" type="button" aria-pressed="true">夜间绘本</button>
     </div>
-    <p id="book-hint">夜间首页自动演出，可按 Esc 退出。关闭绘本即用站点轮播。</p>
+    <p id="book-hint">夜间首页循环入镜、全页乱码、恢复并翻页。按 Esc 跳过本轮。</p>
     ${ s.music_enabled ? '<button class="music-shortcut" type="button" id="menu-music">打开音乐播放器</button>' : '' }
     <div class="settings-choices">
       <button id="menu-fx" type="button">${ICONS.sparkles(16)} 动态演出</button>
@@ -327,6 +327,7 @@ export function renderLayout(opts: LayoutOptions): string {
 
 
 
+  <div id="mirror-veil" aria-hidden="true"></div>
   <button type="button" id="restore-ink" hidden>恢复文字 <span aria-hidden="true">×</span></button>
   <canvas id="wonderland-canvas" aria-hidden="true"></canvas>
   <div class="float-rail" aria-label="快捷工具">

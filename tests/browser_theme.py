@@ -116,40 +116,47 @@ def run():
             expect(page.locator("[data-pause]")).to_have_attribute(
                 "aria-label", "继续轮播"
             )
-            page.click("[data-pause]")
             page.mouse.move(2, 88)
             page.click("#btn-dark")
             scene = page.locator("#scene")
             expect(counter).to_have_text("1 / 3")
             expect(speech).to_have_text("你来啦。白兔先生刚刚坐下。")
-            expect(page.locator("#book-ink")).to_have_attribute("aria-pressed", "false")
+            for key in ("auto", "ink", "slow", "gallery"):
+                expect(page.locator("#book-" + key)).to_have_attribute(
+                    "aria-pressed", "true"
+                )
             page.click("#btn-hue")
-            page.click("#book-ink")
             ink = re.compile(r"inked")
+            expect(scene).to_have_attribute("data-phase", "1", timeout=5800)
+            expect(speech).to_have_text("你也看见他了，对吧？")
+            expect(scene).to_have_attribute("data-phase", "2", timeout=5000)
             expect(root).to_have_class(ink)
+            assert "MirrorInk" not in page.locator("#book-auto").evaluate(
+                "el => getComputedStyle(el).fontFamily"
+            )
+            page.keyboard.press(
+                "Escape"
+            )  # Close the palette without skipping the scene.
             expect(page.locator("#restore-ink")).to_be_visible()
             assert "MirrorInk" in page.locator(".filter-pill").first.evaluate(
                 "el => getComputedStyle(el).fontFamily"
             )
-            expect(root).not_to_have_class(ink, timeout=8000)
-            expect(scene).to_have_attribute("data-phase", "0")
-            expect(scene).to_have_attribute("data-phase", "1", timeout=7400)
-            expect(speech).to_have_text("你也看见他了，对吧？")
-            expect(scene).to_have_attribute("data-phase", "2", timeout=4000)
-            expect(root).to_have_class(ink)
             expect(page.locator("#words .corrupt")).to_have_count(1)
-            expect(scene).to_have_attribute("data-phase", "4", timeout=7500)
+            expect(scene).to_have_attribute("data-phase", "4", timeout=9200)
             expect(page.locator("[data-brand-name]")).to_have_text("奈亚的茶会")
-            expect(scene).to_have_attribute("data-phase", "6", timeout=7500)
+            expect(scene).to_have_attribute("data-phase", "6", timeout=9900)
             expect(root).not_to_have_class(ink)
             expect(speech).to_have_text("爱丽丝？那是你的名字呀。")
             expect(scene).to_have_attribute("data-phase", "0", timeout=7500)
             expect(counter).to_have_text("2 / 3", timeout=5500)
+            expect(root).to_have_class(ink, timeout=9600)
+            page.click("#restore-ink")
+            expect(root).not_to_have_class(ink)
+            expect(page.locator("#book-ink")).to_have_attribute("aria-pressed", "true")
             print(
                 "PASS day rotation, persistent pause, automatic night scene, full-page ink and automatic recovery"
             )
             page.click("#btn-hue")
-            page.click("#book-slow")
             page.click("#book-auto")
             page.keyboard.press("Escape")
             page.click("[data-mirror]")
@@ -164,6 +171,8 @@ def run():
             expect(scene).to_have_attribute("data-phase", "0")
             expect(root).not_to_have_class(ink)
             page.click("#btn-hue")
+            expect(page.locator("#book-ink")).to_have_attribute("aria-pressed", "true")
+            page.click("#book-ink")
             page.click("#book-gallery")
             expect(counter).to_have_text("1 / 4")
             page.keyboard.press("Escape")

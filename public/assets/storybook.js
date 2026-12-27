@@ -6,8 +6,8 @@
   const night = () => root.classList.contains("dark");
   const quiet = () => root.classList.contains("still");
   const phone = matchMedia("(max-width: 768px)");
-  const blocked = () =>
-    !!$(".search-modal.open,.lightbox.open,.hue-popover.open,.mobile-open,.music-fab:not(.collapsed)");
+  const modal = () => !!$(".search-modal.open,.lightbox.open,.mobile-open");
+  const usingPanel = () => modal() || !!$(".hue-popover.open");
   const zen = () => document.body.classList.contains("zen-mode");
   const prefs = {
     automatic: "alice_sen_auto",
@@ -16,12 +16,16 @@
     album: "alice_sen_album",
     play: "alice_slides",
   };
+  // 3.1.0 stored Escape and “恢复文字” as a permanent opt-out. Retire that
+  // ambiguous value once. From here on only the palette changes the preference.
+  if (teaStore.getItem("alice_sen_cycle") === null) {
+    if (teaStore.getItem(prefs.ink) === "0") teaStore.removeItem(prefs.ink);
+    teaStore.setItem("alice_sen_cycle", "1");
+  }
   const opts = Object.fromEntries(
-    Object.entries(prefs).map(([key, name]) => [
-      key,
-      teaStore.getItem(name) === null ? !["ink", "slow"].includes(key) : teaStore.getItem(name) === "1",
-    ]),
+    Object.entries(prefs).map(([key, name]) => [key, teaStore.getItem(name) !== "0"]),
   );
+  const looping = () => night() && opts.album && opts.automatic;
   const buttons = {
     automatic: $("#book-auto"),
     ink: $("#book-ink"),
@@ -53,31 +57,33 @@
     const on = article() ? readInk : opts.ink && (preview !== 0 || (phase >= 2 && phase <= 5));
     showInk(on);
   }
+  function hint() {
+    if (zen()) return "专注阅读时暂停演出和乱码。";
+    if (article()) return "阅读时自动恢复原文。可单独打开本页乱码，离开文章后复原。";
+    if (quiet())
+      return $("#btn-fx").disabled
+        ? "系统已开启减少动态效果，自动演出暂停。仍可手动入镜。"
+        : "动态演出已关闭。点亮星芒按钮即可恢复自动演出。";
+    if (!night()) return "白天沿用站点轮播。切到夜间首页，绘本会按这里的设置演出。";
+    if (!opts.album) return "正在使用站点轮播。开启夜间绘本可看三组插画和镜中演出。";
+    if (!controller) return "回到首页即可观看夜间绘本。";
+    if (controller.paused()) return "演出已暂停。点绘本左下角的播放键继续。";
+    if (!opts.automatic) return "点「窥视镜中」手动入镜。开启夜间自动入镜可循环播放。";
+    if (!opts.ink) return "首页循环入镜和翻页，保留原文。按 Esc 跳过本轮。";
+    return "夜间首页循环入镜、全页乱码、恢复并翻页。按 Esc 跳过本轮。";
+  }
   function settings() {
+    root.classList.toggle("ink-enabled", opts.ink);
     for (const [key, b] of Object.entries(buttons))
       b.setAttribute("aria-pressed", String(key === "ink" && article() ? readInk : opts[key]));
     buttons.automatic.disabled = quiet();
     buttons.slow.disabled = quiet();
     buttons.ink.disabled = zen();
-    $("#book-hint").textContent = zen()
-      ? "专注阅读时暂停演出和乱码。"
-      : article()
-        ? "阅读时自动恢复原文。可单独打开本页乱码，离开文章后复原。"
-        : quiet()
-          ? "已减弱动态，仍可手动切换场景和文字。"
-          : !night()
-            ? "白天沿用站点轮播。全页乱码可预览，夜间会跟随镜中演出。"
-            : !opts.album
-              ? "正在使用站点轮播。开启夜间绘本可看三组插画和镜中演出。"
-              : !opts.play
-                ? "轮播已暂停，可手动入镜。点播放键恢复自动轮播。"
-                : opts.automatic
-                  ? "首页会自动入镜。全页乱码跟随演出，按 Esc 即可退出。"
-                  : "点「窥视镜中」开始。关闭夜间绘本可用站点轮播。";
+    $("#book-hint").textContent = hint();
   }
-  function endInk() {
-    if (!article()) set("ink", false);
+  function skip() {
     clearPreview();
+    if (phase) controller?.exit();
     settings();
   }
   function closePanel() {
@@ -89,7 +95,9 @@
     if (zen()) return;
     if (article()) readInk = !readInk;
     else set("ink", !opts.ink);
-    if (article() ? readInk : opts.ink) {
+    // Let the night sequence own both edges of the effect. A one-shot preview
+    // is useful only where no automatic performance is running.
+    if (article() ? readInk : opts.ink && !phase && (!controller || !looping() || quiet())) {
       closePanel();
       if (!article()) {
         clearTimeout(preview);
@@ -106,8 +114,7 @@
     settings();
   };
   restore.onclick = () => {
-    endInk();
-    controller?.exit();
+    skip();
     $("#btn-hue").focus({ preventScroll: true });
   };
   buttons.automatic.onclick = () => {
@@ -117,12 +124,13 @@
   };
   buttons.album.onclick = () => {
     set("album", !opts.album);
-    mount();
+    if (night() && controller) mount();
+    else settings();
   };
   buttons.slow.onclick = () => {
     set("slow", !opts.slow);
     root.classList.toggle("slow", opts.slow);
-    controller?.schedule();
+    controller?.speedChange();
     settings();
   };
   root.classList.toggle("slow", opts.slow);
@@ -185,7 +193,8 @@
   ];
 
   const levels = ["100", "085", "067", "045", "021", "006", "000"];
-  const delay = [0, 2600, 2600, 2700, 2700, 2800, 5200];
+  const beats = [0, 2600, 2600, 2700, 2700, 2800, 4200];
+  const slowBeats = [0, 3600, 3600, 3900, 3900, 4200, 5400];
   const names = ["", "爱丽丝", "爱丽[縺]", "[繧｢繝ｪ]", "[縺ゅ]", "[繝]亚", "奈亚"];
   function encoded(s) {
     try {
@@ -243,6 +252,8 @@
       greeting = 0,
       version = 0,
       clock = 0,
+      beatEnds = 0,
+      remaining = 0,
       typing = 0,
       paused = false,
       autoRun = false,
@@ -251,11 +262,12 @@
       visible = true,
       hover = false,
       focus = false,
-      fresh = true,
       loading = false,
       spot = null,
       borrowed = false;
     const pictures = () => night() && (opts.album || borrowed);
+    // A saved carousel pause belongs to the site banners, never to the book.
+    const playing = () => (pictures() ? !paused : opts.play);
     const chapter = () => story[index % story.length];
     const gallery = () => lists[phone.matches ? 1 : 0];
     const total = () => (pictures() ? story.length : gallery().length);
@@ -275,6 +287,7 @@
     lost.dataset.ink = lost.textContent = encoded("アリス");
     const echoes = Array.from(scene.querySelectorAll(".echoes span"));
     const changing = () => phase > 0 && phase < 6;
+    const duration = () => (opts.slow ? slowBeats : beats)[phase];
     function controls() {
       const count = total();
       within("#scene-title").textContent = pictures() ? chapter().name : "站点轮播";
@@ -284,19 +297,22 @@
       within(".line span").style.width = (count ? ((index + 1) * 100) / count : 0) + "%";
       for (const q of ["[data-next]", "[data-prev]", ".numbers"]) within(q).hidden = count <= 1;
       within(".paging").hidden = count <= 1 && (still() || lines.length <= 1);
-      const playing = phase ? !paused : opts.play;
-      pause.hidden = still() || (phase === 6 && !autoRun);
-      within("[data-action=play]").hidden = playing;
-      within("[data-action=pause]").hidden = !playing;
-      setName(pause, (playing ? "暂停" : "继续") + (phase ? "演出" : "轮播"));
+      const running = playing();
+      pause.hidden = still() || (phase === 6 && !looping());
+      within("[data-action=play]").hidden = running;
+      within("[data-action=pause]").hidden = !running;
+      setName(pause, (running ? "暂停" : "继续") + (phase || looping() ? "演出" : "轮播"));
       replay.hidden = !phase || still();
       toggle.setAttribute("aria-pressed", String(phase > 0));
       within("#mirror-label").textContent = phase ? "返回茶会" : "窥视镜中";
       setName(toggle, phase ? "返回茶会，Esc" : "窥视镜中");
       within("#value").textContent = levels[phase];
-      scene.classList.toggle("resting", !phase && !opts.play);
+      scene.classList.toggle("resting", !phase && !running);
       scene.classList.toggle("paused", paused);
-      scene.classList.toggle("sleeping", !visible || document.hidden || zen());
+      const sleeping = !visible || document.hidden || zen() || modal() || loading;
+      scene.classList.toggle("sleeping", sleeping);
+      root.classList.toggle("sen-held", !!phase && (paused || sleeping));
+      root.style.setProperty("--sen-beat", duration() + "ms");
       const label = pictures() ? chapter().name : "站点轮播";
       scene.setAttribute(
         "aria-label",
@@ -342,6 +358,8 @@
     }
     function draw(n, type = false) {
       phase = n;
+      beatEnds = 0;
+      remaining = duration();
       scene.dataset.phase = String(n);
       root.dataset.phase = String(n);
       scene.classList.toggle("through", !!n);
@@ -371,42 +389,44 @@
       window.dispatchEvent(new Event("tea:motion"));
     }
     function blockedHere() {
-      return document.hidden || !visible || still() || blocked() || !active || loading;
+      return !active || loading || document.hidden || !visible || still() || modal() || !playing();
+    }
+    // Freeze the current beat on modal open, pause or tab hide so the font
+    // change stays in sync with the fading text when the reader returns.
+    function stopClock() {
+      clearTimeout(clock);
+      if (beatEnds) remaining = Math.max(0, beatEnds - performance.now());
+      beatEnds = 0;
     }
     function schedule() {
-      clearTimeout(clock);
+      stopClock();
+      if (!active) return;
       controls();
       if (blockedHere()) return;
       if (phase) {
-        if (paused || (phase === 6 && !autoRun)) return;
-        clock = setTimeout(
-          () => {
-            if (blockedHere()) return;
-            if (phase === 6) {
-              exit(false);
-              returning = true;
-              schedule();
-              return;
-            }
-            draw(phase + 1);
-            schedule();
-          },
-          delay[phase] * (opts.slow ? 1.55 : 1),
-        );
+        // Clicking through a line makes it user-initiated for narration, but
+        // the last line must still return to the loop when autoplay is on.
+        if (phase === 6 && !looping()) return;
+        beatEnds = performance.now() + remaining;
+        clock = setTimeout(() => {
+          if (blockedHere()) return;
+          if (phase === 6) return exit();
+          draw(phase + 1);
+          schedule();
+        }, remaining);
         return;
       }
-      if (!opts.play || hover || focus) return;
-      const perform = pictures() && opts.automatic && !returning;
+      if (!looping() && (hover || focus)) return;
+      const perform = looping() && !returning;
       const ms = returning
-        ? 3300
-        : perform && fresh
-          ? 10500
+        ? 3000
+        : perform
+          ? 4000
           : night()
             ? 22000
             : Math.max(15000, Array.from(normal()).length * 330 + 4200);
       clock = setTimeout(() => {
         if (blockedHere()) return;
-        fresh = false;
         if (perform) begin(true);
         else {
           greeting = (greeting + 1) % lines.length;
@@ -431,8 +451,9 @@
     }
     async function swap(next, direction = 1, resize = false, then = null) {
       const task = ++version;
-      clearTimeout(clock);
+      stopClock();
       loading = true;
+      if (phase) controls();
       const book = pictures();
       const count = total(),
         limit = Math.max(1, count);
@@ -509,7 +530,9 @@
         swap(index % story.length, 1, false, () => begin(false));
         return;
       }
-      fresh = false;
+      if (preview) clearPreview();
+      // Give the local character map the entire first beat to load.
+      if (opts.ink && !still()) document.fonts?.load("16px MirrorInk").catch(() => {});
       returning = false;
       autoRun = automatic;
       paused = false;
@@ -521,7 +544,7 @@
     function exit(resume = true) {
       clearTimeout(clock);
       autoRun = false;
-      returning = false;
+      returning = resume && !!phase && looping();
       paused = false;
       spoken = 0;
       if (phase) draw(0);
@@ -537,11 +560,9 @@
         wasPaused = paused;
       if (phase) {
         autoRun = false;
-        paused = false;
         draw(0);
       }
-      if (manual) {
-        fresh = false;
+      if (manual && !pictures()) {
         set("play", false);
         settings();
       }
@@ -585,13 +606,13 @@
     listen(replay, "click", () => begin());
     listen(speech, "click", speak);
     listen(pause, "click", () => {
-      if (phase) paused = !paused;
+      if (pictures()) paused = !paused;
       else {
         set("play", !opts.play);
         hover = focus = false;
         if (!opts.play) say("爱丽丝", normal());
-        settings();
       }
+      settings();
       schedule();
     });
     listen(within("[data-next]"), "click", () => turn(1));
@@ -599,23 +620,23 @@
     listen(speech, "pointerenter", (e) => {
       if (e.pointerType === "mouse") {
         hover = true;
-        schedule();
+        if (!looping() && !phase) schedule();
       }
     });
     listen(speech, "pointerleave", () => {
       hover = false;
-      schedule();
+      if (!looping() && !phase) schedule();
     });
     listen(scene, "focusin", (e) => {
       if (e.target.matches(":focus-visible")) {
         focus = true;
-        schedule();
+        if (!looping() && !phase) schedule();
       }
     });
     listen(scene, "focusout", (e) => {
       if (!scene.contains(e.relatedTarget)) {
         focus = false;
-        schedule();
+        if (!looping() && !phase) schedule();
       }
     });
     listen(document, "keydown", (e) => {
@@ -624,7 +645,8 @@
         e.altKey ||
         e.ctrlKey ||
         e.metaKey ||
-        blocked() ||
+        usingPanel() ||
+        e.target.closest(".music-fab") ||
         zen() ||
         !visible ||
         e.target.closest("input,textarea,select,[contenteditable],audio,video")
@@ -676,8 +698,16 @@
           })
         : null;
     observer?.observe(scene);
-    const panels = new MutationObserver(schedule);
-    for (const q of ["#hue-popover", "#search-modal", "#lightbox", "#nav-links", "#music-fab"])
+    // The navbar also removes absent classes on every focus/click. Only
+    // suspend when a blocking surface actually opens or closes.
+    let covered = modal();
+    const panels = new MutationObserver(() => {
+      const now = modal();
+      if (covered === now) return;
+      covered = now;
+      schedule();
+    });
+    for (const q of ["#search-modal", "#lightbox", "#nav-links"])
       if ($(q)) panels.observe($(q), { attributes: true, attributeFilter: ["class"] });
     listen(document, "visibilitychange", () => {
       if (document.hidden && !phase) say("爱丽丝", normal());
@@ -685,7 +715,7 @@
     });
     const refreshMotion = () => {
       if (still()) {
-        if ((phase && autoRun) || zen()) exit(false);
+        if ((phase && (looping() || autoRun)) || zen()) exit(false);
         else if (phase) draw(6);
         else say("爱丽丝", normal());
       }
@@ -706,10 +736,17 @@
       motionObserver.observe(node, { attributes: true, attributeFilter: ["class"] });
     swap(0);
     return {
-      schedule,
+      speedChange() {
+        stopClock();
+        remaining = duration();
+        schedule();
+      },
       exit,
+      paused: () => paused,
       autoChange() {
-        if (autoRun && !opts.automatic) exit();
+        returning = paused = false;
+        if (looping() && preview) clearPreview();
+        if (phase && !opts.automatic) exit();
         else schedule();
       },
       dispose() {
@@ -734,12 +771,15 @@
       },
     };
   }
+  let mountedNight;
   function mount() {
+    mountedNight = night();
     controller?.dispose();
     controller = null;
     phase = 0;
     clearPreview();
-    root.classList.remove("faceless");
+    root.classList.remove("faceless", "sen-held");
+    root.style.removeProperty("--sen-beat");
     delete root.dataset.phase;
     delete root.dataset.plate;
     const scene = $(".book-page #scene");
@@ -748,7 +788,9 @@
     settings();
   }
   window.addEventListener("tea:page", mount);
-  window.addEventListener("tea:theme", mount);
+  window.addEventListener("tea:theme", () => {
+    if (night() !== mountedNight) mount();
+  });
   window.addEventListener("tea:motion", () => {
     if (zen()) clearPreview();
     settings();
@@ -756,9 +798,8 @@
   document.addEventListener(
     "keydown",
     (e) => {
-      if (e.key !== "Escape" || blocked()) return;
-      if (root.classList.contains("inked")) endInk();
-      if (phase) controller?.exit();
+      if (e.key !== "Escape" || usingPanel()) return;
+      if (phase || readInk || preview) skip();
     },
     true,
   );
