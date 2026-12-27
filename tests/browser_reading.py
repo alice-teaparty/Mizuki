@@ -99,6 +99,11 @@ def exercise(browser, width):
     settle()
     requests.clear()
     layout = geometry()
+    # Returning keyboard focus to a sticky control can scroll the article.
+    click("#btn-hue")
+    page.keyboard.press("Escape")
+    settle()
+    assert geometry() == layout
     original = prose.inner_html()
     for n in (1, 2):
         begin(6210 if n == 1 else 22010)

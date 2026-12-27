@@ -246,6 +246,31 @@ def exercise(browser, width):
     assert page.evaluate("""!document.querySelector('#scene').classList.contains('has-seep')
         && !getComputedStyle(document.querySelector('#scene .host')).maskImage.includes('sen-seep')""")
     print(f"PASS {width}: manual ink ends off screen, portrait survives a missing mask")
+    page.keyboard.press("Escape")
+    # Long mixed titles can gain a line on desktop and lose one on phones.
+    page.locator(".post-card-title a").first.evaluate(
+        "el => { el.textContent='红茶与玻璃窗 Tea party 2026！'.repeat(12); }"
+    )
+    page.evaluate("document.fonts.load('16px MirrorInk')")
+    page.evaluate(
+        "window.scrollTo({top:document.body.scrollHeight,behavior:'instant'})"
+    )
+    page.wait_for_selector("#scene.sleeping")
+    position = "() => [scrollY, document.documentElement.scrollHeight]"
+    baseline = page.evaluate(position)
+    click("#book-auto")
+    advance(4010, 1, 1)
+    advance(3610, 2, 1, True)
+    assert page.evaluate(position) == baseline
+    assert page.locator(".sen-measured").count() > 0
+    page.set_viewport_size({"width": width, "height": 765})
+    page.wait_for_timeout(80)
+    assert page.locator(".sen-measured").count() > 0
+    page.set_viewport_size({"width": width + 25, "height": 765})
+    page.wait_for_selector(".sen-measured", state="detached")
+    page.keyboard.press("Escape")
+    expect_scene(0, 1)
+    print(f"PASS {width}: footer anchor, long titles and resize cleanup")
     assert not errors, errors
     print(
         f"PASS {width}: modal and pause resume on time, article navigation discards timers"

@@ -46,6 +46,7 @@
   }
   function showInk(active) {
     const visible = active && !zen();
+    if (visible !== root.classList.contains("inked")) controller?.reserveLines(visible);
     root.classList.toggle("inked", visible);
     restore.hidden = !visible;
   }
@@ -317,6 +318,38 @@
     const echoes = Array.from(scene.querySelectorAll(".echoes span"));
     const changing = () => phase > 0 && phase < 6;
     const pageEffect = () => looping() || (changing() && opts.ink && !paused);
+    // Mixed Latin/CJK titles and punctuation wrap differently in MirrorInk.
+    // Reserve their original space so the reader's scroll anchor stays put.
+    let reserved = [],
+      measuredWidth = 0;
+    function reserveLines(on) {
+      for (const el of reserved) {
+        el.style.removeProperty("--sen-height");
+        el.classList.remove("sen-measured");
+      }
+      reserved = [];
+      if (!on || !night()) return;
+      measuredWidth = root.clientWidth;
+      const blocks = document.querySelectorAll(
+        "#post-list-wrap :is(.post-card-title, .post-desc, .grid-meta, .post-meta, .tag-cloud), " +
+          ".profile-bio, .sidebar-left .card:not(.profile-card, .custom-widget) > div, .footer > div",
+      );
+      const heights = Array.from(blocks, (el) => el.getBoundingClientRect().height);
+      blocks.forEach((el, i) => {
+        if (!heights[i]) return;
+        el.style.setProperty("--sen-height", heights[i] + "px");
+        el.classList.add("sen-measured");
+        reserved.push(el);
+      });
+    }
+    // A mobile toolbar hiding while scrolling only changes the height.
+    function releaseLines() {
+      if (reserved.length) reserveLines(false);
+    }
+    listen(window, "resize", () => {
+      if (reserved.length && root.clientWidth !== measuredWidth) releaseLines();
+    });
+    for (const button of [$("#btn-view"), $("#menu-view")]) listen(button, "click", releaseLines);
     const duration = () => (opts.slow ? slowBeats : beats)[phase];
     function controls() {
       const count = total();
@@ -784,6 +817,7 @@
       motionObserver.observe(node, { attributes: true, attributeFilter: ["class"] });
     swap(0);
     return {
+      reserveLines,
       speedChange() {
         stopClock();
         remaining = duration();
@@ -799,6 +833,7 @@
       },
       dispose() {
         active = false;
+        releaseLines();
         version++;
         clearTimeout(clock);
         clearTimeout(typing);

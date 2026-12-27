@@ -105,8 +105,8 @@ const teaStore = (() => {
       });
       document.addEventListener('keydown', event => {
         if (event.key !== 'Escape') return;
-        if(navLinks.classList.contains('mobile-open'))menuBtn.focus();
-        if(huePop?.classList.contains('open'))hueBtn?.focus();
+        if(navLinks.classList.contains('mobile-open'))menuBtn.focus({preventScroll:true});
+        if(huePop?.classList.contains('open'))hueBtn?.focus({preventScroll:true});
         navLinks.classList.remove('mobile-open');
         menuBtn.setAttribute('aria-expanded','false');
         huePop?.classList.remove('open');

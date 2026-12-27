@@ -322,6 +322,9 @@ html.dark .profile-name {
   font-size: 25px;
   letter-spacing: 0.12em;
 }
+html.dark .profile-stats .stat-num {
+  line-height: 1.2;
+}
 .profile-bio {
   font-size: 14px;
   text-wrap: pretty;
@@ -687,6 +690,10 @@ html.inked:not(.reading-cycle)
 }
 html.inked #scene .wordmark img {
   opacity: 0.06 !important;
+}
+html.dark.inked .sen-measured:not(:focus-within) {
+  block-size: var(--sen-height);
+  overflow: clip;
 }
 html.inked #scene .wordmark .lostname {
   opacity: 1;
