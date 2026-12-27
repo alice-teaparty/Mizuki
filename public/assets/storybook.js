@@ -1,4 +1,4 @@
-// Public homepage only. Compact pages and the editor keep their own gallery.
+// Shared palette and clock ownership. Only the homepage mounts the storybook.
 (() => {
   "use strict";
   const root = document.documentElement;
@@ -14,6 +14,7 @@
     ink: "alice_sen_full",
     slow: "alice_sen_slow",
     album: "alice_sen_album",
+    reading: "alice_sen_reading",
     play: "alice_slides",
   };
   // 3.1.0 stored Escape and “恢复文字” as a permanent opt-out. Retire that
@@ -31,11 +32,12 @@
     ink: $("#book-ink"),
     slow: $("#book-slow"),
     album: $("#book-gallery"),
+    reading: $("#book-reading"),
   };
   const restore = $("#restore-ink");
   const article = () => document.body.classList.contains("is-article-page");
   let controller = null,
-    readInk = false,
+    reader = null,
     preview = 0,
     phase = 0;
   function set(key, v) {
@@ -50,32 +52,37 @@
   function clearPreview() {
     clearTimeout(preview);
     preview = 0;
-    readInk = false;
     showInk(false);
   }
   function paintInk() {
-    const on = article() ? readInk : opts.ink && (preview !== 0 || (phase >= 2 && phase <= 5));
+    const on = preview !== 0 || (opts.ink && phase >= 2 && phase <= 5);
     showInk(on);
   }
   function hint() {
     if (zen()) return "专注阅读时暂停演出和乱码。";
-    if (article()) return "阅读时自动恢复原文。可单独打开本页乱码，离开文章后复原。";
     if (quiet())
       return $("#btn-fx").disabled
         ? "系统已开启减少动态效果，自动演出暂停。仍可手动入镜。"
         : "动态演出已关闭。点亮星芒按钮即可恢复自动演出。";
+    if (article()) {
+      if (!night()) return "白天保留原文。切到夜间后，阅读乱码会按这里的设置循环。";
+      if (!opts.reading) return "阅读乱码已关闭，首页演出不受影响。";
+      return "夜间正文会逐行化墨、复原。选中文字或按 Esc 可跳过本轮。";
+    }
     if (!night()) return "白天沿用站点轮播。切到夜间首页，绘本会按这里的设置演出。";
     if (!opts.album) return "正在使用站点轮播。开启夜间绘本可看三组插画和镜中演出。";
     if (!controller) return "回到首页即可观看夜间绘本。";
     if (controller.paused()) return "演出已暂停。点绘本左下角的播放键继续。";
     if (!opts.automatic) return "点「窥视镜中」手动入镜。开启夜间自动入镜可循环播放。";
     if (!opts.ink) return "首页循环入镜和翻页，保留原文。按 Esc 跳过本轮。";
-    return "夜间首页循环入镜、全页乱码、恢复并翻页。按 Esc 跳过本轮。";
+    return "滚动浏览时仍会循环入镜和乱码。按 Esc 跳过本轮。";
   }
   function settings() {
-    root.classList.toggle("ink-enabled", opts.ink);
-    for (const [key, b] of Object.entries(buttons))
-      b.setAttribute("aria-pressed", String(key === "ink" && article() ? readInk : opts[key]));
+    root.classList.toggle("ink-enabled", article() ? opts.reading : opts.ink);
+    for (const [key, b] of Object.entries(buttons)) b.setAttribute("aria-pressed", String(opts[key]));
+    buttons.ink.textContent = article() ? "首页乱码" : "全页乱码";
+    $("#book-preview").hidden = !article();
+    $("#book-preview").disabled = zen();
     buttons.automatic.disabled = quiet();
     buttons.slow.disabled = quiet();
     buttons.ink.disabled = zen();
@@ -83,6 +90,7 @@
   }
   function skip() {
     clearPreview();
+    reader?.skip();
     if (phase) controller?.exit();
     settings();
   }
@@ -93,24 +101,36 @@
   }
   buttons.ink.onclick = () => {
     if (zen()) return;
-    if (article()) readInk = !readInk;
-    else set("ink", !opts.ink);
+    set("ink", !opts.ink);
+    settings();
+    if (article()) return;
     // Let the night sequence own both edges of the effect. A one-shot preview
     // is useful only where no automatic performance is running.
-    if (article() ? readInk : opts.ink && !phase && (!controller || !looping() || quiet())) {
-      closePanel();
-      if (!article()) {
-        clearTimeout(preview);
-        preview = setTimeout(
-          () => {
-            preview = 0;
-            paintInk();
-          },
-          opts.slow ? 9400 : 6200,
-        );
-      }
-    } else clearPreview();
+    if (opts.ink && !phase && (!controller || !looping() || quiet())) previewInk();
+    else clearPreview();
     paintInk();
+  };
+  function previewInk() {
+    closePanel();
+    clearPreview();
+    preview = setTimeout(
+      () => {
+        preview = 0;
+        paintInk();
+        reader?.refresh();
+      },
+      opts.slow ? 9400 : 6200,
+    );
+    reader?.refresh();
+    paintInk();
+  }
+  $("#book-preview").onclick = previewInk;
+  buttons.reading.onclick = () => {
+    set("reading", !opts.reading);
+    if (article()) {
+      clearPreview();
+      reader?.refresh();
+    }
     settings();
   };
   restore.onclick = () => {
@@ -131,6 +151,7 @@
     set("slow", !opts.slow);
     root.classList.toggle("slow", opts.slow);
     controller?.speedChange();
+    reader?.refresh();
     settings();
   };
   root.classList.toggle("slow", opts.slow);
@@ -218,6 +239,25 @@
       } else el.append(document.createTextNode(part));
     }
   }
+  // The sticky header and footer stay on screen after the illustration
+  // scrolls away. Capture the current page's identity once, including PJAX.
+  function makeIdentity() {
+    const brand = $("[data-brand-name]"),
+      author = $(".profile-name"),
+      icon = $("link[rel=icon]"),
+      brandName = brand.textContent,
+      authorName = author?.textContent,
+      favicon = icon.getAttribute("href");
+    let changed = false;
+    return (late) => {
+      if (changed === late) return;
+      changed = late;
+      root.classList.toggle("faceless", late);
+      brand.textContent = late ? "奈亚的茶会" : brandName;
+      if (author) author.textContent = late ? "奈亚" : authorName;
+      icon.setAttribute("href", late ? asset("pix1.png") : favicon);
+    };
+  }
   function makeBook(scene) {
     const outer = scene.parentElement;
     const loadedTitle = outer.dataset.title;
@@ -233,15 +273,7 @@
       pause = within("[data-pause]"),
       replay = within("[data-act=replay]"),
       voice = within("#voice");
-    const brand = $("[data-brand-name]"),
-      portrait = $(".profile-avatar"),
-      author = $(".profile-name"),
-      pixel = $(".navbar .brand img.night-only"),
-      icon = $("link[rel=icon]");
-    const brandName = brand.textContent,
-      authorName = author?.textContent,
-      avatar = portrait?.getAttribute("src"),
-      favicon = icon.getAttribute("href");
+    const identity = makeIdentity();
     const record = new AbortController(),
       listen = (el, kind, cb, options = {}) =>
         el?.addEventListener(kind, cb, { ...options, signal: record.signal });
@@ -280,13 +312,11 @@
       b.title = t;
       b.setAttribute("aria-label", t);
     };
-    const attr = (el, key, val) => {
-      if (el && val != null && el.getAttribute(key) !== val) el.setAttribute(key, val);
-    };
     const lost = within("#lostname");
     lost.dataset.ink = lost.textContent = encoded("アリス");
     const echoes = Array.from(scene.querySelectorAll(".echoes span"));
     const changing = () => phase > 0 && phase < 6;
+    const pageEffect = () => looping() || (changing() && opts.ink && !paused);
     const duration = () => (opts.slow ? slowBeats : beats)[phase];
     function controls() {
       const count = total();
@@ -309,9 +339,9 @@
       within("#value").textContent = levels[phase];
       scene.classList.toggle("resting", !phase && !running);
       scene.classList.toggle("paused", paused);
-      const sleeping = !visible || document.hidden || zen() || modal() || loading;
-      scene.classList.toggle("sleeping", sleeping);
-      root.classList.toggle("sen-held", !!phase && (paused || sleeping));
+      const held = document.hidden || zen() || modal() || loading;
+      scene.classList.toggle("sleeping", !visible || held);
+      root.classList.toggle("sen-held", !!phase && (paused || held));
       root.style.setProperty("--sen-beat", duration() + "ms");
       const label = pictures() ? chapter().name : "站点轮播";
       scene.setAttribute(
@@ -347,15 +377,6 @@
       } else if (script) inkParts(line, text);
       else line.textContent = text;
     }
-    function identity(late) {
-      root.classList.toggle("faceless", late);
-      brand.textContent = late ? "奈亚的茶会" : brandName;
-      if (author) author.textContent = late ? "奈亚" : authorName;
-      attr(portrait, "src", late ? asset("face1.png") : avatar);
-      attr(portrait, "alt", late ? "奈亚" : authorName);
-      attr(pixel, "src", asset(late ? "pix1.png" : "pix0.png"));
-      attr(icon, "href", late ? asset("pix1.png") : favicon);
-    }
     function draw(n, type = false) {
       phase = n;
       beatEnds = 0;
@@ -389,7 +410,15 @@
       window.dispatchEvent(new Event("tea:motion"));
     }
     function blockedHere() {
-      return !active || loading || document.hidden || !visible || still() || modal() || !playing();
+      return (
+        !active ||
+        loading ||
+        document.hidden ||
+        (!visible && !pageEffect()) ||
+        still() ||
+        modal() ||
+        !playing()
+      );
     }
     // Freeze the current beat on modal open, pause or tab hide so the font
     // change stays in sync with the fading text when the reader returns.
@@ -401,6 +430,9 @@
     function schedule() {
       stopClock();
       if (!active) return;
+      // A manual last line normally waits for a second click. Its button
+      // can't be reached below the book, so return the page to Alice there.
+      if (phase === 6 && !looping() && !visible) return exit(false);
       controls();
       if (blockedHere()) return;
       if (phase) {
@@ -448,6 +480,16 @@
       const src = pictures() ? picture(index, true) : "";
       for (const layer of scene.querySelectorAll(".shadow-state"))
         layer.style.backgroundImage = src ? 'url("' + src + '")' : "none";
+    }
+    // Keep the original crossfade if the optional drip mask can't decode.
+    if (night() && CSS.supports("mask-composite", "intersect") && !scene.classList.contains("has-seep")) {
+      const mask = startImage(asset("seep.webp"));
+      mask
+        .decode()
+        .then(() => {
+          if (active) scene.classList.add("has-seep");
+        })
+        .catch(() => {});
     }
     async function swap(next, direction = 1, resize = false, then = null) {
       const task = ++version;
@@ -691,8 +733,14 @@
     const observer =
       "IntersectionObserver" in window
         ? new IntersectionObserver(([e]) => {
-            if (visible === e.isIntersecting) return;
+            if (!active || visible === e.isIntersecting) return;
             visible = e.isIntersecting;
+            // Night effects belong to the entire page. Don't touch its
+            // current timer, even if the hero repeatedly crosses the fold.
+            if (pageEffect()) {
+              scene.classList.toggle("sleeping", !visible || document.hidden || zen() || modal() || loading);
+              return;
+            }
             if (!visible && phase) exit(false);
             schedule();
           })
@@ -758,8 +806,7 @@
         observer?.disconnect();
         panels.disconnect();
         motionObserver.disconnect();
-        if (scene.isConnected) identity(false);
-        else attr(icon, "href", favicon);
+        identity(false);
         for (const el of slots) {
           el.style.removeProperty("transition");
           el.classList.remove("visible");
@@ -775,6 +822,8 @@
   function mount() {
     mountedNight = night();
     controller?.dispose();
+    reader?.dispose();
+    reader = null;
     controller = null;
     phase = 0;
     clearPreview();
@@ -784,6 +833,13 @@
     delete root.dataset.plate;
     const scene = $(".book-page #scene");
     if (scene) controller = makeBook(scene);
+    else if (article() && night() && typeof createReadingInk === "function")
+      reader = createReadingInk({
+        enabled: () => opts.reading && !quiet() && !zen() && !modal() && !preview && !document.hidden,
+        slow: () => opts.slow,
+        identity: makeIdentity(),
+        showInk,
+      });
     window.dispatchEvent(new Event("tea:motion"));
     settings();
   }
@@ -799,7 +855,7 @@
     "keydown",
     (e) => {
       if (e.key !== "Escape" || usingPanel()) return;
-      if (phase || readInk || preview) skip();
+      if (phase || preview || reader?.running()) skip();
     },
     true,
   );

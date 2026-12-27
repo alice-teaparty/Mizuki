@@ -121,7 +121,7 @@ def run():
             scene = page.locator("#scene")
             expect(counter).to_have_text("1 / 3")
             expect(speech).to_have_text("你来啦。白兔先生刚刚坐下。")
-            for key in ("auto", "ink", "slow", "gallery"):
+            for key in ("auto", "ink", "slow", "gallery", "reading"):
                 expect(page.locator("#book-" + key)).to_have_attribute(
                     "aria-pressed", "true"
                 )
@@ -252,7 +252,7 @@ def run():
             expect(page.locator("body")).to_have_class(re.compile("is-article-page"))
             assert page.evaluate("window.testPjax")
             page.click("#btn-hue")
-            page.click("#book-ink")
+            page.click("#book-preview")
             expect(root).to_have_class(ink)
             assert "MirrorInk" in page.locator(".prose p").first.evaluate(
                 "el=>getComputedStyle(el).fontFamily"
@@ -261,7 +261,7 @@ def run():
             expect(root).not_to_have_class(ink)
             page.click("#rail-zen")
             page.click("#btn-hue")
-            page.click("#book-ink")
+            page.click("#book-preview")
             expect(root).to_have_class(ink)
             page.click(".brand")
             expect(scene).to_be_visible()

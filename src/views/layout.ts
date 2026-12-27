@@ -178,7 +178,7 @@ export function renderLayout(opts: LayoutOptions): string {
     <div class="navbar-inner">
       <a class="brand" href="/">
         <img class="day-only" src="${escapeHtml(s.profile_avatar)}" width="30" height="30" alt="" />
-        <img class="night-only" src="/assets/sen-pix0.png" width="30" height="34" alt="" />
+        <span class="night-only sen-pixel" aria-hidden="true"><img src="/assets/sen-pix0.png" width="23" height="33" alt="" /><img class="sen-shadow" src="/assets/sen-pix1.png" width="23" height="33" alt="" /></span>
         <span data-brand-name>${escapeHtml(s.site_title)}</span>
       </a>
       <nav id="nav-links" class="nav-links" aria-label="主导航">
@@ -222,8 +222,10 @@ export function renderLayout(opts: LayoutOptions): string {
       <button id="book-ink" type="button" aria-pressed="true">全页乱码</button>
       <button id="book-slow" type="button" aria-pressed="true">慢速演出</button>
       <button id="book-gallery" type="button" aria-pressed="true">夜间绘本</button>
+      <button id="book-reading" type="button" aria-pressed="true">阅读乱码<small>夜间文章 · 渐变循环</small></button>
     </div>
     <p id="book-hint">夜间首页循环入镜、全页乱码、恢复并翻页。按 Esc 跳过本轮。</p>
+    <button type="button" id="book-preview" hidden>预览本页全屏乱码</button>
     ${ s.music_enabled ? '<button class="music-shortcut" type="button" id="menu-music">打开音乐播放器</button>' : '' }
     <div class="settings-choices">
       <button id="menu-fx" type="button">${ICONS.sparkles(16)} 动态演出</button>
@@ -250,7 +252,10 @@ export function renderLayout(opts: LayoutOptions): string {
     ${opts.ogType === "article" ? "" : `
     <aside class="sidebar sidebar-left" aria-label="茶会信息">
       <section class="card profile-card">
-        <img class="profile-avatar" src="${escapeHtml(s.profile_avatar)}" alt="${escapeHtml(s.profile_name)}" />
+        <div class="sen-portrait">
+          <img class="profile-avatar" src="${escapeHtml(s.profile_avatar)}" alt="${escapeHtml(s.profile_name)}" />
+          <img class="sen-shadow" src="/assets/sen-face1.png" alt="" aria-hidden="true" />
+        </div>
         <h2 class="profile-name">${escapeHtml(s.profile_name)}</h2>
         <p class="profile-bio">${escapeHtml(s.profile_bio)}</p>
         <div class="profile-stats">
@@ -298,7 +303,7 @@ export function renderLayout(opts: LayoutOptions): string {
     </aside>`}
   </div>
 
-  <footer class="footer"><img src="/assets/sen-pix0.png" width="30" height="34" alt="" />
+  <footer class="footer"><span class="sen-pixel" aria-hidden="true"><img src="/assets/sen-pix0.png" width="30" height="34" alt="" /><img class="sen-shadow" src="/assets/sen-pix1.png" width="30" height="34" alt="" /></span>
     <div>© ${new Date().getFullYear()} ${escapeHtml(s.profile_name)} · ${escapeHtml(s.site_title)} · 累计 ${sidebar.stats.postCount} 篇 · ${sidebar.stats.commentCount} 条茶会留言</div>
   </footer>
 
@@ -343,6 +348,7 @@ export function renderLayout(opts: LayoutOptions): string {
   <script>window.__ALICE_CFG__=${clientCfg};</script>
   <script src="/assets/mirror.js?v=${BUILD}"></script>
   <script src="/assets/app.js?v=${BUILD}"></script>
+  <script src="/assets/reading-ink.js?v=${BUILD}"></script>
   <script src="/assets/storybook.js?v=${BUILD}"></script>
   <script src="/assets/wonderland.js?v=${BUILD}"></script>
 </body>

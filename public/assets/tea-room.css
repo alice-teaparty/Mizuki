@@ -187,6 +187,24 @@ html.dark .navbar .nav-link.active {
   opacity: 0.6;
   cursor: default;
 }
+#book-reading {
+  grid-column: 1 / -1;
+  gap: 10px;
+}
+#book-reading small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+  margin-right: auto;
+}
+#book-preview:not([hidden]) {
+  display: block;
+  margin-top: 6px;
+  color: var(--primary);
+  font-size: 13px;
+  text-align: left;
+  padding: 5px 2px;
+}
 #book-hint {
   margin: 9px 1px 0;
   font: 12px/1.6 var(--font-sans);
@@ -246,6 +264,52 @@ html.dark .profile-card:before {
 }
 html.dark .profile-card:after {
   display: none;
+}
+.sen-portrait {
+  position: relative;
+  width: fit-content;
+  margin: 5px auto 13px;
+}
+.sen-portrait .profile-avatar {
+  margin: 0;
+}
+.sen-pixel {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  line-height: 0;
+}
+.sen-pixel > img {
+  display: block;
+  grid-area: 1 / 1;
+}
+.sen-portrait .sen-shadow {
+  position: absolute;
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  border-radius: 50%;
+  background-color: #230f19;
+  object-fit: cover;
+  pointer-events: none;
+}
+.sen-portrait .sen-shadow,
+.sen-pixel .sen-shadow {
+  opacity: 0;
+  transition:
+    opacity 1.45s ease-in-out,
+    clip-path 1.75s ease-in-out;
+  clip-path: ellipse(9% 4% at 50% 46%);
+}
+.sen-pixel > img:first-child {
+  transition: opacity 1.45s ease-in-out;
+}
+.dark.faceless .sen-pixel > img:first-child {
+  opacity: 0;
+}
+.dark.faceless :is(.sen-pixel, .sen-portrait) .sen-shadow {
+  opacity: 1;
+  clip-path: ellipse(80% 84% at 50% 46%);
 }
 html.dark .profile-avatar {
   outline: 1px solid var(--gold);
@@ -568,7 +632,7 @@ html.dark body:not(:has(.book-page)) #wonderland-canvas {
   font-style: normal;
   font-weight: 100 900;
 }
-html.inked
+html.inked:not(.reading-cycle)
   body
   :is(
     .navbar,
@@ -583,7 +647,7 @@ html.inked
     #mast,
     footer
   ),
-html.inked
+html.inked:not(.reading-cycle)
   body
   :is(
     .navbar,
@@ -616,7 +680,9 @@ html.inked
     1px 1px 0 #a6223855,
     -0.5px 0 #a355624d;
 }
-html.inked body :is(.prose, .tag-cloud, .nav-links, .filter-options, .grid-meta, .post-card-title) {
+html.inked:not(.reading-cycle)
+  body
+  :is(.prose, .tag-cloud, .nav-links, .filter-options, .grid-meta, .post-card-title) {
   overflow-wrap: anywhere;
 }
 html.inked #scene .wordmark img {
@@ -655,7 +721,7 @@ html.inked body :is(.nav-links.mobile-open, .music-fab:not(.collapsed)) :not(svg
   font-family: var(--font-sans, system-ui) !important;
   text-shadow: none !important;
 }
-html.inked
+html.inked:not(.reading-cycle)
   :is(
     .post-card-title,
     .profile-name,
@@ -669,10 +735,10 @@ html.inked
     1px -1px 0 #bb1d37a3,
     -1px 1px 0 #578a9352 !important;
 }
-html.inked .prose pre {
+html.inked:not(.reading-cycle) .prose pre {
   overflow: auto;
 }
-html.inked .prose :is(input, textarea, select, [contenteditable]) {
+html.inked:not(.reading-cycle) .prose :is(input, textarea, select, [contenteditable]) {
   font-family: var(--font-sans, system-ui) !important;
   text-shadow: none;
 }
@@ -696,6 +762,111 @@ html.inked .prose :is(input, textarea, select, [contenteditable]) {
   margin-left: 6px;
   font-size: 18px;
   line-height: 1;
+}
+
+/* Keep prose typeset in the reader's font. Each ink strip covers a measured
+   line, then recedes without moving or rewriting the original text. */
+.is-article-page article.article-card {
+  position: relative;
+}
+.reading-imprint {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+}
+.reading-imprint > span {
+  position: absolute;
+  overflow: hidden;
+  mask-image: linear-gradient(102deg, black 39%, #000a 47%, transparent 61%);
+  mask-size: 320% 100%;
+  mask-position: 100% 50%;
+  mask-repeat: no-repeat;
+  animation:
+    sen-write var(--rise) ease-in-out var(--arrive) both,
+    sen-erase var(--fall) ease-in-out var(--leave) forwards;
+}
+.reading-imprint > .page-ink {
+  transition: background-color 1.15s;
+}
+html.dark.custom .reading-imprint > .page-ink {
+  transition-duration: 0.24s;
+}
+.reading-imprint > span::after {
+  content: attr(data-glyphs);
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  font-family: MirrorInk, serif;
+  font-kerning: none;
+  letter-spacing: 0;
+  line-height: 1;
+  color: #f2d4ba;
+  text-shadow:
+    -1px 1px #a42c427a,
+    1px 0 #80524f50;
+  transform: scaleX(var(--stretch));
+  transform-origin: left;
+}
+.reading-imprint > .ruby-ink::after {
+  color: #efaa9e;
+}
+@keyframes sen-write {
+  from {
+    mask-position: 100% 50%;
+  }
+  to {
+    mask-position: 0 50%;
+  }
+}
+@keyframes sen-erase {
+  from {
+    mask-position: 0 50%;
+  }
+  to {
+    mask-position: 100% 50%;
+  }
+}
+html.reading-cycle.inked :is([data-brand-name], .nav-links:not(.mobile-open) .nav-link) {
+  font-family: MirrorInk, serif;
+  text-shadow: -1px 1px #932638a6;
+}
+html.reading-cycle #restore-ink {
+  top: auto;
+  right: auto;
+  left: 14px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+}
+@media (max-width: 1100px) {
+  html.reading-cycle #restore-ink {
+    inset: calc(12px + env(safe-area-inset-top)) auto auto calc(3vw + 32px);
+    padding: 7px 9px;
+    font-size: 13px;
+  }
+  html.reading-cycle.inked .brand [data-brand-name] {
+    opacity: 0;
+    min-width: 96px;
+  }
+  html.reading-cycle.inked
+    body:has(.hue-popover.open, .mobile-open, .search-modal.open, .lightbox.open, dialog[open])
+    .brand
+    [data-brand-name] {
+    opacity: 1;
+  }
+}
+@media (max-width: 768px) {
+  html.reading-cycle #restore-ink {
+    inset: calc(8px + env(safe-area-inset-top)) auto auto 42px;
+  }
+}
+@media print, (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .reading-imprint {
+    display: none;
+  }
 }
 html:not(.dark) #restore-ink {
   color: #412a48;

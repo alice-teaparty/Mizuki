@@ -187,11 +187,13 @@
 }
 #scene[data-side="left"] .guest,
 #scene[data-side="right"] .host {
-  mask-image: linear-gradient(90deg, black 42%, transparent 57%);
+  --half: linear-gradient(90deg, black 42%, transparent 57%);
+  mask-image: var(--half);
 }
 #scene[data-side="right"] .guest,
 #scene[data-side="left"] .host {
-  mask-image: linear-gradient(270deg, black 42%, transparent 57%);
+  --half: linear-gradient(270deg, black 42%, transparent 57%);
+  mask-image: var(--half);
 }
 .shadow-state {
   transition: opacity var(--reveal) ease-in-out;
@@ -200,6 +202,68 @@
 .absent .guest,
 .faceless .host {
   opacity: 1;
+}
+/* The stain starts during the scrambled name, before the full reveal. */
+html.dark[data-phase="3"]:not(.still) #scene :is(.host, .mini-face .shadow) {
+  opacity: 0.36;
+}
+html.dark[data-phase="3"]:not(.still) :is(.sen-pixel, .sen-portrait) .sen-shadow,
+html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
+  opacity: 0.65;
+  clip-path: ellipse(24% 12% at 50% 46%);
+  transition-duration: 2.1s;
+}
+/* Restrict the wet edge to the host's half. The guest has a separate
+   exposure. Only the existing art below the moving edge becomes visible. */
+@supports (mask-composite: intersect) {
+  html.dark:not(.still) #scene.has-seep:not(.classic) .host {
+    mask-image: var(--half), url(./sen-seep.webp);
+    mask-composite: intersect;
+    mask-repeat: no-repeat;
+    mask-size:
+      100% 100%,
+      100% 145%;
+    mask-position:
+      center,
+      center 100%;
+    transition:
+      opacity var(--reveal) ease-in-out,
+      mask-position var(--reveal) ease-in-out;
+  }
+  html.dark[data-phase="3"]:not(.still) #scene.has-seep:not(.classic) .host {
+    opacity: 0.94;
+    mask-position:
+      center,
+      center 68%;
+    transition-duration: var(--sen-beat);
+  }
+  /* In the library the figure bends over the book, a little lower down. */
+  html.dark[data-plate="1"][data-phase="3"]:not(.still) #scene.has-seep:not(.classic) .host {
+    mask-position:
+      center,
+      center 55%;
+  }
+  html.dark.faceless:not(.still) #scene.has-seep:not(.classic) .host {
+    mask-position:
+      center,
+      center top;
+    transition-timing-function: ease-in-out;
+    transition-duration: var(--reveal), calc(var(--reveal) * 1.25);
+  }
+  html.dark:not(.still) #scene.has-seep .mini-face .shadow {
+    mask: url(./sen-seep.webp) center 100% / 200% 200% no-repeat;
+    transition:
+      opacity var(--reveal),
+      mask-position var(--reveal) ease;
+  }
+  html.dark[data-phase="3"]:not(.still) #scene.has-seep .mini-face .shadow {
+    opacity: 0.85;
+    mask-position: center 46%;
+    transition-duration: var(--sen-beat);
+  }
+  html.dark.faceless:not(.still) #scene.has-seep .mini-face .shadow {
+    mask-position: center top;
+  }
 }
 .through .wash {
   opacity: 0.95;
@@ -2229,7 +2293,11 @@
 
   /* Two transparent ink plates spread across the viewport, then recede.
      A fixed, clipped parent keeps them independent of the scrollable page. */
-  :where(html.dark[data-phase]:not(.still) body:not(.zen-mode)) #mirror-veil {
+  :where(
+      html.dark[data-phase]:not(.still) body:not(.zen-mode),
+      html.dark.ink-enabled:not(.still) body.is-article-page:not(.zen-mode)
+    )
+    #mirror-veil {
     display: block;
     position: fixed;
     inset: 0;
@@ -2272,6 +2340,14 @@
   html.slow:is([data-phase="1"], [data-phase="5"]) #mirror-veil {
     --bleed-time: 3.35s;
   }
+  /* Follow the first and last strokes of the reader's line-by-line wipe. */
+  html.reading-cycle.ink-enabled[data-phase="1"] #mirror-veil {
+    --bleed-time: 2.1s;
+  }
+  html.reading-cycle.ink-enabled[data-phase="5"] #mirror-veil {
+    --reach: -88%;
+    opacity: 0;
+  }
   @media (max-width: 768px) {
     #mirror-veil::before,
     #mirror-veil::after {
@@ -2289,16 +2365,16 @@
   }
   /* Fade just the printed lines across the font change. Images and controls
      remain in place and no article content is copied into the effect. */
-  html.dark.ink-enabled:is([data-phase="1"], [data-phase="5"]) {
+  html.dark.ink-enabled:not(.reading-cycle):is([data-phase="1"], [data-phase="5"]) {
     --sen-lettering: sen-lift 780ms ease-in calc(var(--sen-beat) - 780ms) forwards;
   }
-  html.dark.ink-enabled:is([data-phase="2"], [data-phase="6"]) {
+  html.dark.ink-enabled:not(.reading-cycle):is([data-phase="2"], [data-phase="6"]) {
     --sen-lettering: sen-settle 1.15s ease-out both;
   }
   html.sen-held {
     --sen-play: paused;
   }
-  html.dark.ink-enabled[data-phase]:not([data-phase="0"], .still)
+  html.dark.ink-enabled[data-phase]:not([data-phase="0"], .still, .reading-cycle)
     :is(
       .brand span,
       .nav-links:not(.mobile-open) .nav-link,
