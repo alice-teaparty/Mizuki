@@ -1,10 +1,18 @@
-# 爱丽丝的茶会 · 3.3.0
+# 爱丽丝的茶会 · 3.3.1
 
 ![林中茶会](./public/assets/sen-art00.webp)
 
 [博客首页](https://blog.aliceteaparty.top/) · [配套 AstrBot 插件](https://github.com/alice-teaparty/astrbot_plugin_alice_blog)
 
 这是一个基于 Hono、Cloudflare Pages Advanced Mode 和 D1 的动态博客。文章、留言、分类、独立页面和挂件保存在数据库中，发布内容不需要重新构建前端。
+
+## 博客评论与爱丽丝的回信
+
+配套插件 2.2.0 能按新评论编号增量检查留言。无需数据库迁移，博客端不会自行调用模型。三个新接口均使用原有管理认证。
+
+- GET /api/v1/comments/inbox 首次只返回最新位置，带 after 时按主键向后读取一小批编号。
+- GET /api/v1/comments/:id/context 返回已发布文章的开头和当前留言向上的公开对话，depth 可设为 0 到 12，不返回邮箱和 IP。
+- POST /api/v1/comments/:id/reply-once 在同一批事务中检查并回复。已处理、被隐藏、被删除或不允许回信时返回 409。原手动补充回复接口仍可用。
 
 ## 阅读和管理
 

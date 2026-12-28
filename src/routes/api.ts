@@ -2,6 +2,7 @@ import { bannerKeys, configuredSlides, defaultSlides, editSlides, MAX_SLIDES, NO
 import { BUILD } from "../lib/version";
 import { Hono } from "hono";
 import {
+  DEFAULT_SETTINGS,
   generateSlug,
   getAllFriends,
   getPostBySlug,
@@ -148,12 +149,19 @@ apiRoutes.get("/v1/health", (c) => {
   return c.json({ ok: true, service: "alice-blog", version: BUILD, time: new Date().toISOString() });
 });
 
+// Shared with the dashboard. This count only runs when an operator views the
+// stats or the list. The background inbox never needs to count old comments.
+const unreadWhere = "c.status='approved' AND c.is_admin=0 AND c.replied_by_alice=0 AND p.draft=0";
+function unreadCount(db: D1Database) {
+  return db.prepare(
+    `SELECT COUNT(*) AS cnt FROM comments c JOIN posts p ON p.id=c.post_id WHERE ${unreadWhere}`
+  ).first<{ cnt: number }>();
+}
+
 apiRoutes.get("/v1/stats", async (c) => {
   const [sidebar, unreadRow, pagesRow, widgetsRow] = await Promise.all([
     getSidebarData(c.env.DB),
-    c.env.DB.prepare(
-      "SELECT COUNT(*) as cnt FROM comments WHERE is_admin = 0 AND replied_by_alice = 0 AND status = 'approved'"
-    ).first<{ cnt: number }>(),
+    unreadCount(c.env.DB),
     c.env.DB.prepare("SELECT COUNT(*) as cnt FROM custom_pages WHERE enabled = 1").first<{
       cnt: number;
     }>(),
@@ -370,10 +378,82 @@ apiRoutes.delete("/v1/posts/:slug", async (c) => {
 });
 
 // 评论管理
+// One bounded primary-key range per poll. Advance past admin/hidden rows too,
+// even when a page has no work. No visitor identity or comment body in the queue.
+apiRoutes.get("/v1/comments/inbox", async (c) => {
+  const after = c.req.query("after");
+  if (after === undefined) {
+    const last = await c.env.DB.prepare("SELECT id FROM comments ORDER BY id DESC LIMIT 1").first<{ id: number }>();
+    return c.json({ cursor: last?.id ?? 0, ids: [] });
+  }
+  if (!/^\d+$/.test(after) || !Number.isSafeInteger(Number(after))) return c.json({ error: "无效的评论位置" }, 400);
+  const limit = positiveInt(c.req.query("limit"), 20, 40);
+  const { results } = await c.env.DB.prepare(
+    "SELECT id, status, is_admin, replied_by_alice FROM comments WHERE id > ? ORDER BY id LIMIT ?"
+  ).bind(Number(after), limit).all<Pick<CommentRow, "id" | "status" | "is_admin" | "replied_by_alice">>();
+  return c.json({
+    cursor: results.at(-1)?.id ?? Number(after),
+    ids: results.filter(row => row.status === "approved" && !row.is_admin && !row.replied_by_alice).map(row => row.id),
+  });
+});
+
+// Only follow the direct chain on this public post. A display name isn't an identity.
+apiRoutes.get("/v1/comments/:id/context", async (c) => {
+  const id = Number(c.req.param("id"));
+  if (!Number.isSafeInteger(id) || id <= 0) return c.json({ error: "无效的评论编号" }, 400);
+  const depth = Math.min(12, Math.max(0, Math.trunc(Number(c.req.query("depth") ?? 6)) || 0));
+  const row = await c.env.DB.prepare(
+    `SELECT c.id,c.post_id,c.parent_id,c.author_name,c.content,p.title AS post_title,p.slug AS post_slug,
+            substr(p.description,1,300) AS description,substr(p.content,1,1600) AS excerpt
+     FROM comments c JOIN posts p ON c.post_id=p.id AND p.draft=0
+     WHERE c.id=? AND c.status='approved' AND c.is_admin=0 AND c.replied_by_alice=0
+       AND NOT EXISTS (SELECT 1 FROM site_settings WHERE key='comments_enabled' AND value='false')`
+  ).bind(id).first<Pick<CommentRow, "id" | "post_id" | "parent_id" | "author_name" | "content" | "post_title" | "post_slug"> & {description: string; excerpt: string}>();
+  if (!row) return c.json({ error: "评论已回复或不再可回复" }, 409);
+  const history = row.parent_id && depth ? (await c.env.DB.prepare(
+    `WITH RECURSIVE chain(id,parent_id,is_admin,author_name,content,level) AS (
+       SELECT id,parent_id,is_admin,author_name,content,1 FROM comments
+       WHERE id=? AND post_id=? AND status='approved'
+       UNION ALL
+       SELECT c.id,c.parent_id,c.is_admin,c.author_name,c.content,h.level+1
+       FROM comments c JOIN chain h ON c.id=h.parent_id
+       WHERE c.post_id=? AND c.status='approved' AND c.id<h.id AND h.level<?
+     ) SELECT id,is_admin,author_name,substr(content,1,500) AS content FROM chain ORDER BY level DESC`
+  ).bind(row.parent_id, row.post_id, row.post_id, depth).all()).results : [];
+  return c.json({ ...row, history });
+});
+
+// Separate route so an older server can never silently ignore the unread guard.
+// Both conditional statements are in the same D1 batch, including the last check
+// after a model call, when an operator may have replied, hidden or deleted the post.
+apiRoutes.post("/v1/comments/:id/reply-once", async (c) => {
+  const id = Number(c.req.param("id"));
+  const body = await c.req.json<{content?: unknown}>().catch(() => null);
+  const content = typeof body?.content === "string" ? body.content.trim() : "";
+  if (!Number.isSafeInteger(id) || id <= 0 || !content || Array.from(content).length > 1500) {
+    return c.json({ error: "请填写有效的评论编号与 1 至 1500 字的回复" }, 400);
+  }
+  const eligible = `id=? AND is_admin=0 AND replied_by_alice=0 AND status='approved'
+    AND EXISTS (SELECT 1 FROM posts WHERE id=comments.post_id AND draft=0)
+    AND NOT EXISTS (SELECT 1 FROM site_settings WHERE key='comments_enabled' AND value='false')`;
+  const [added] = await c.env.DB.batch([
+    c.env.DB.prepare(
+      `INSERT INTO comments (post_id,parent_id,author_name,author_avatar,is_admin,content,status,replied_by_alice)
+       SELECT post_id,id,
+              COALESCE(NULLIF((SELECT value FROM site_settings WHERE key='profile_name'),''),?),
+              COALESCE(NULLIF((SELECT value FROM site_settings WHERE key='profile_avatar'),''),?),
+              1,?,'approved',1 FROM comments WHERE ${eligible}`
+    ).bind(DEFAULT_SETTINGS.profile_name, DEFAULT_SETTINGS.profile_avatar, content, id),
+    c.env.DB.prepare(`UPDATE comments SET replied_by_alice=1 WHERE ${eligible}`).bind(id),
+  ]);
+  if (!added.meta.changes) return c.json({ error: "评论已回复或不再可回复" }, 409);
+  return c.json({ ok: true, id: added.meta.last_row_id }, 201);
+});
+
 apiRoutes.get("/v1/comments", async (c) => {
   const unread = c.req.query("unread") === "1";
   const limit = positiveInt(c.req.query("limit"), 30, 100);
-  const where = unread ? "WHERE c.is_admin = 0 AND c.replied_by_alice = 0" : "";
+  const where = unread ? "WHERE " + unreadWhere : "";
   const { results } = await c.env.DB.prepare(
     `SELECT c.*, p.title as post_title, p.slug as post_slug
      FROM comments c LEFT JOIN posts p ON c.post_id = p.id
@@ -382,6 +462,10 @@ apiRoutes.get("/v1/comments", async (c) => {
   )
     .bind(limit)
     .all<CommentRow>();
+  if (c.req.query("count") === "1") {
+    const total = unread && results.length < limit ? results.length : (await unreadCount(c.env.DB))?.cnt ?? 0;
+    return c.json({ comments: results, unread_total: total });
+  }
   return c.json({ comments: results || [] });
 });
 

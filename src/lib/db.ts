@@ -10,7 +10,7 @@ import type {
   SiteSettings,
 } from "./types";
 
-const DEFAULT_SETTINGS: SiteSettings = {
+export const DEFAULT_SETTINGS: SiteSettings = {
   site_title: "爱丽丝的茶会",
   site_subtitle: "欢迎来到爱丽丝的茶会！",
   site_url: "https://blog.aliceteaparty.top",
