@@ -311,6 +311,14 @@ html.dark .profile-card:after {
   opacity: 1;
   clip-path: ellipse(80% 84% at 50% 46%);
 }
+/* The homepage cuts on one frame. Keep the reader's gradual portrait wipe. */
+html.dark[data-plate] :is(.sen-pixel > img, .sen-portrait .sen-shadow) {
+  transition: none;
+}
+/* Only decorate the idle, closed launcher. A track's own cover always wins. */
+html.dark.faceless[data-plate] .music-fab.collapsed #mp-cover[src="/assets/sen-rose.webp"] {
+  content: var(--black-rose, normal);
+}
 html.dark .profile-avatar {
   outline: 1px solid var(--gold);
   box-shadow:
@@ -706,9 +714,6 @@ html.inked #scene .wordmark .lostname {
 }
 html.inked #scene .wordmark .lostname:after {
   inset-inline: 0;
-}
-html.inked #scene .english {
-  font-size: clamp(12px, 0.93vw, 16px);
 }
 html.inked:not(.dark) #scene .english {
   font-size: clamp(29px, 4.5vw, 76px);

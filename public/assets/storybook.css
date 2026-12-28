@@ -24,10 +24,6 @@
   user-select: none;
   -webkit-user-drag: none;
 }
-#scene .normal,
-#scene .shadow {
-  transition: opacity 1.4s ease;
-}
 .faceless #scene .normal {
   opacity: 0;
 }
@@ -163,6 +159,8 @@
   background-repeat: no-repeat;
   background-size: cover;
   opacity: 0;
+}
+.landscape {
   transition: opacity var(--motion) ease-in-out;
 }
 .landscape.visible {
@@ -186,84 +184,28 @@
   transition: opacity 2s;
 }
 #scene[data-side="left"] .guest,
+#scene[data-side="left"] .rift,
 #scene[data-side="right"] .host {
   --half: linear-gradient(90deg, black 42%, transparent 57%);
-  mask-image: var(--half);
 }
 #scene[data-side="right"] .guest,
+#scene[data-side="right"] .rift,
 #scene[data-side="left"] .host {
   --half: linear-gradient(270deg, black 42%, transparent 57%);
-  mask-image: var(--half);
 }
 .shadow-state {
-  transition: opacity var(--reveal) ease-in-out;
-  filter: none;
+  mask-image: var(--half);
+  background-image: var(--reflection, none);
 }
 .absent .guest,
 .faceless .host {
   opacity: 1;
 }
-/* The stain starts during the scrambled name, before the full reveal. */
-html.dark[data-phase="3"]:not(.still) #scene :is(.host, .mini-face .shadow) {
-  opacity: 0.36;
-}
-html.dark[data-phase="3"]:not(.still) :is(.sen-pixel, .sen-portrait) .sen-shadow,
+/* The reader has its own, intentionally gradual, line-by-line sequence. */
 html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
   opacity: 0.65;
   clip-path: ellipse(24% 12% at 50% 46%);
   transition-duration: 2.1s;
-}
-/* Restrict the wet edge to the host's half. The guest has a separate
-   exposure. Only the existing art below the moving edge becomes visible. */
-@supports (mask-composite: intersect) {
-  html.dark:not(.still) #scene.has-seep:not(.classic) .host {
-    mask-image: var(--half), url(./sen-seep.webp);
-    mask-composite: intersect;
-    mask-repeat: no-repeat;
-    mask-size:
-      100% 100%,
-      100% 145%;
-    mask-position:
-      center,
-      center 100%;
-    transition:
-      opacity var(--reveal) ease-in-out,
-      mask-position var(--reveal) ease-in-out;
-  }
-  html.dark[data-phase="3"]:not(.still) #scene.has-seep:not(.classic) .host {
-    opacity: 0.94;
-    mask-position:
-      center,
-      center 68%;
-    transition-duration: var(--sen-beat);
-  }
-  /* In the library the figure bends over the book, a little lower down. */
-  html.dark[data-plate="1"][data-phase="3"]:not(.still) #scene.has-seep:not(.classic) .host {
-    mask-position:
-      center,
-      center 55%;
-  }
-  html.dark.faceless:not(.still) #scene.has-seep:not(.classic) .host {
-    mask-position:
-      center,
-      center top;
-    transition-timing-function: ease-in-out;
-    transition-duration: var(--reveal), calc(var(--reveal) * 1.25);
-  }
-  html.dark:not(.still) #scene.has-seep .mini-face .shadow {
-    mask: url(./sen-seep.webp) center 100% / 200% 200% no-repeat;
-    transition:
-      opacity var(--reveal),
-      mask-position var(--reveal) ease;
-  }
-  html.dark[data-phase="3"]:not(.still) #scene.has-seep .mini-face .shadow {
-    opacity: 0.85;
-    mask-position: center 46%;
-    transition-duration: var(--sen-beat);
-  }
-  html.dark.faceless:not(.still) #scene.has-seep .mini-face .shadow {
-    mask-position: center top;
-  }
 }
 .through .wash {
   opacity: 0.95;
@@ -304,9 +246,6 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
 }
 .wordmark img {
   width: 100%;
-  transition:
-    opacity 1.1s,
-    filter 1.2s;
 }
 .otherlogo {
   opacity: 0;
@@ -335,6 +274,7 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
   transform: scaleX(-1);
 }
 .flourish {
+  height: auto;
   width: clamp(144px, 12vw, 232px);
   margin: clamp(10px, 1vw, 18px) 0 clamp(17px, 1.45vw, 27px);
   filter: brightness(1.2) saturate(0.89);
@@ -639,7 +579,6 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
     -2px 1px #9c2f3f,
     2px -1px #341423;
   mix-blend-mode: normal;
-  transition: opacity 0.9s;
   white-space: nowrap;
 }
 .scramble .lostname {
@@ -671,8 +610,12 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
 .through .script-box {
   filter: drop-shadow(0 1px 12px #2d020bab);
 }
-.through .flourish {
-  filter: saturate(1.55) brightness(1.4);
+html.dark:not(.faceless) #scene:not(.classic) .flourish {
+  content: var(--ivory-rose, normal);
+  filter: brightness(1.06);
+}
+.faceless .flourish {
+  filter: saturate(1.35) brightness(1.24) drop-shadow(0 0 5px #830c25b3);
 }
 .through .sen,
 .through .eye {
@@ -700,7 +643,6 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
 }
 .echoes {
   opacity: 0;
-  transition: opacity 1.45s;
   z-index: -1;
   overflow: hidden;
 }
@@ -1372,7 +1314,7 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
   .dark #scene:not(.classic) .hero-center {
     top: 45.75%;
   }
-  .dark #scene:not(.classic) :is(.landscape, .shadow-state) {
+  .dark #scene:not(.classic) :is(.landscape, .shadow-state, .rift) {
     background-position: center 26%;
   }
   .dark #scene:not(.classic) .toning {
@@ -1444,10 +1386,10 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
   .dark #scene:not(.classic) .controls {
     bottom: 6px;
   }
-  .dark #scene:not(.classic)[data-side="right"] :is(.landscape, .shadow-state) {
+  .dark #scene:not(.classic)[data-side="right"] :is(.landscape, .shadow-state, .rift) {
     background-position: 68% 35%;
   }
-  .dark #scene:not(.classic)[data-side="left"] :is(.landscape, .shadow-state) {
+  .dark #scene:not(.classic)[data-side="left"] :is(.landscape, .shadow-state, .rift) {
     background-position: 35% 38%;
   }
   #scene[data-side="left"] #echo1 {
@@ -1473,10 +1415,10 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
   .dark #scene:not(.classic) .stage {
     height: clamp(223px, 69.4vw, 414px);
   }
-  .dark #scene:not(.classic) :is(.landscape, .shadow-state) {
+  .dark #scene:not(.classic) :is(.landscape, .shadow-state, .rift) {
     background-position: 15% 26%;
   }
-  .dark #scene:not(.classic)[data-side="right"] :is(.landscape, .shadow-state) {
+  .dark #scene:not(.classic)[data-side="right"] :is(.landscape, .shadow-state, .rift) {
     background-position: 88% 37%;
   }
   .dark #scene:not(.classic) .toning {
@@ -1511,8 +1453,13 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
   .dark #scene:not(.classic) .hero-center {
     bottom: 77px;
   }
+  /* Keep the flower in the gap above the dialogue, even on small phones. */
+  .dark #scene:not(.classic) .flourish {
+    width: 120px;
+    margin: 2px 0 3px;
+  }
   .dark #scene:not(.classic) .script-box {
-    margin-top: 16px;
+    margin-top: 0;
   }
   .dark #scene .storyline {
     background-color: #1c121cec;
@@ -1604,18 +1551,12 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
 }
 .wordmark .proper {
   opacity: 1;
-  transition:
-    opacity 0.88s,
-    filter 0.8s;
 }
 .wordmark .stain {
   opacity: 0;
   filter: brightness(0.7) sepia(1) saturate(16) hue-rotate(311deg) blur(0.45px);
   mix-blend-mode: screen;
   mask-image: linear-gradient(174deg, transparent 5%, black 35%, transparent 51%, black 62%, transparent 79%);
-  transition:
-    opacity 1.2s,
-    transform 2s;
   transform: translate(0);
   pointer-events: none;
 }
@@ -1639,9 +1580,6 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
   letter-spacing: 0.018em;
   font-size: clamp(40px, 3.14vw, 60px);
   transform: translateY(-2px);
-  transition:
-    opacity 0.73s,
-    transform 1.82s;
   text-shadow:
     1px 2px 1px #641023,
     -1px 0 #c9625b;
@@ -1649,7 +1587,6 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
 }
 .scramble .wordmark .lostname {
   transform: translateY(2px);
-  transition-delay: 0.32s, 0.18s;
 }
 .wordmark .lostname:after {
   content: attr(data-ink);
@@ -1674,18 +1611,6 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
 }
 .faceless .wordmark .otherlogo {
   filter: brightness(0.92) sepia(0.25) saturate(2.2) hue-rotate(321deg);
-  transition:
-    opacity 1.36s 0.24s,
-    filter 0.95s 0.21s;
-}
-.wordmark .otherlogo {
-  transition: opacity 0.9s;
-}
-.through .english {
-  transition:
-    transform 1.2s,
-    letter-spacing 1.1s,
-    color 1.2s;
 }
 .scramble .english {
   transform: scaleX(-1);
@@ -1697,9 +1622,6 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
 }
 .stage {
   transition: filter 1.2s;
-}
-.clear-imprint .shadow-state {
-  transition: none !important;
 }
 .through[data-phase="6"] .echoes {
   opacity: 0.61;
@@ -1796,7 +1718,7 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
 #scene .landscape {
   object-position: 50% 26%;
 }
-@media (min-width: 769px) and (max-width: 1050px) {
+@media (min-width: 769px) and (max-width: 1010px) {
   #scene[data-side="left"] .landscape {
     object-position: 35% 38%;
   }
@@ -2234,6 +2156,7 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
 
 /* The engraving is anchored to the name. Its two halves open from the eye. */
 .mirror-seal,
+.rift,
 #mirror-veil {
   display: none;
   pointer-events: none;
@@ -2256,6 +2179,9 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
       transform 2.3s ease-in-out,
       color 2s;
   }
+  html.dark:not(.still) #scene:not(.through) .wordmark .mirror-seal {
+    transition: none;
+  }
   html.dark:not(.still) .through .wordmark .mirror-seal {
     opacity: 0.91;
     transform: scale(1);
@@ -2263,20 +2189,19 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
   html.dark.faceless:not(.still) .through .wordmark .mirror-seal {
     color: #f27464;
     transform: scale(1.04, 1.08);
+    transition: none;
   }
   html.dark:not(.still) #scene[data-phase="6"] .wordmark .mirror-seal {
     opacity: 0;
-    transform: scale(1.09, 0.72);
-    transition-duration: 2.25s;
+    transition: none;
   }
-  .mirror-gaze {
-    transform-origin: 310px 41px;
-    transform: scaleY(0.035);
-    transition: transform 1.35s ease-in-out;
+  .mirror-gaze,
+  .faceless .mirror-lid,
+  .faceless #scene[data-phase="6"] .mirror-gaze {
+    visibility: hidden;
   }
-  .through:not([data-phase="6"]) .mirror-gaze {
-    transform: scaleY(1);
-    transition-duration: var(--reveal);
+  .faceless .mirror-gaze {
+    visibility: visible;
   }
   /* Set the animated offset on the parent so both SVG use instances inherit it. */
   .briar-arc {
@@ -2354,79 +2279,59 @@ html.dark.reading-cycle[data-phase="2"]:not(.still) .sen-pixel .sen-shadow {
       mask-image: linear-gradient(black 27%, #0005 43%, #0003 61%, #0009 78%, black);
     }
   }
-  html.dark.ink-enabled:not(.still) #scene[data-phase="1"] .wordmark :is(.proper, .plainlogo) {
-    animation: ink-offset var(--sen-beat) ease-in both;
+  /* The clock changes these values only three or four times per cut. The
+     strips inherit the plate's crop and reproduce its missing-guest mask. */
+  html.dark[data-cut]:not(.still) #scene:not(.sleeping) .rift {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background-image: var(--plate, none);
+    background-size: cover;
+    background-repeat: no-repeat;
+    clip-path: var(--rift-a);
+    transform: translateX(calc(clamp(12px, 2.15vw, 43px) * var(--rift-x)));
   }
-  html.dark.inked:not(.still) .wordmark .lostname {
-    animation: ink-return 1.9s ease-out both;
+  html.dark[data-cut]:not(.still) #scene:not(.sleeping) .rift.reverse {
+    clip-path: var(--rift-b);
+    transform: translateX(calc(clamp(-21px, -1.1vw, -7px) * var(--rift-x)));
   }
-  html.dark.inked:not(.still)[data-phase="5"] .wordmark .lostname {
-    animation: ink-offset var(--sen-beat) ease-in both;
+  .absent .rift::before,
+  .rift::after {
+    content: "";
+    position: absolute;
+    inset: 0;
   }
-  /* Fade just the printed lines across the font change. Images and controls
-     remain in place and no article content is copied into the effect. */
-  html.dark.ink-enabled:not(.reading-cycle):is([data-phase="1"], [data-phase="5"]) {
-    --sen-lettering: sen-lift 780ms ease-in calc(var(--sen-beat) - 780ms) forwards;
+  .absent .rift::before {
+    background-image: var(--reflection, none);
+    background-position: inherit;
+    background-size: cover;
+    mask-image: var(--half);
   }
-  html.dark.ink-enabled:not(.reading-cycle):is([data-phase="2"], [data-phase="6"]) {
-    --sen-lettering: sen-settle 1.15s ease-out both;
+  .faceless .rift::before {
+    mask-image: none;
   }
-  html.sen-held {
-    --sen-play: paused;
+  .rift::after {
+    background: linear-gradient(90deg, #820c2014, #96242f50 60%, #6d0e2226);
   }
-  html.dark.ink-enabled[data-phase]:not([data-phase="0"], .still, .reading-cycle)
-    :is(
-      .brand span,
-      .nav-links:not(.mobile-open) .nav-link,
-      .story-copy,
-      .profile-name,
-      .profile-bio,
-      .post-card-title,
-      .post-desc,
-      .filter-options,
-      .sidebar .card-title
-    ) {
-    animation: var(--sen-lettering, none);
-    animation-play-state: var(--sen-play, running);
+  html.dark[data-cut]:not(.still) #scene:not(.sleeping)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: rgb(16 6 18 / var(--rift-ink));
+    z-index: 1;
   }
-  #scene .wordmark > * {
-    animation-play-state: var(--sen-play, running);
+  html.dark[data-cut]:not(.still) #scene .wordmark .stain {
+    opacity: 0.85;
+    transform: translate(calc(var(--rift-x) * -12px), 2px);
   }
-  @keyframes sen-lift {
-    from {
-      opacity: 1;
-    }
-    to {
-      opacity: 0.44;
-      translate: 0 -1px;
-    }
+  html.dark[data-cut]:not(.still) #scene .wordmark .lostname:after {
+    transform: translate(calc(var(--rift-x) * 14px), -1px);
   }
-  @keyframes sen-settle {
-    from {
-      opacity: 0.44;
-      translate: 0 1px;
-    }
-    to {
-      opacity: 1;
-    }
+  html.dark[data-cut]:not(.still) #scene .story-copy {
+    text-shadow: calc(-5px * var(--rift-x)) 1px #bf182881;
   }
-  @keyframes ink-offset {
-    0%,
-    43% {
-      filter: none;
-    }
-    100% {
-      filter: drop-shadow(-5px 2px 0 #be242bbd) drop-shadow(4px -1px 0 #db966385) blur(0.6px);
-    }
-  }
-  @keyframes ink-return {
-    from {
-      letter-spacing: 0.2em;
-      filter: blur(2px) drop-shadow(9px 1px #c81232);
-    }
-    to {
-      letter-spacing: 0.07em;
-      filter: none;
-    }
+  html.dark[data-cut="reveal"]:not(.still) :is([data-brand-name], .profile-name, .post-card-title) {
+    text-shadow: -3px 1px #af1c347d, 1px 0 #f3bc787d;
   }
 }

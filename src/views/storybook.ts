@@ -21,6 +21,7 @@ const mirrorSeal = `<svg class="mirror-seal" viewBox="0 0 620 246" fill="none" a
     </g>
   </defs>
   <g class="mirror-briars"><use href="#sen-briar"/><use href="#sen-briar" transform="translate(620 0) scale(-1 1)"/></g>
+  <path class="mirror-lid" d="M269 41Q310 59 351 41M280 45L274 52M293 48L289 57M310 50V61M327 48L331 57M340 45L346 52" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
   <g class="mirror-gaze" stroke="currentColor" stroke-linejoin="round">
     <path d="M284 41L272 28L292 34L285 14L304 30L310 4L316 30L335 14L328 34L348 28L336 41M284 43L296 60L300 54L310 69L320 54L324 60L336 43"/>
     <path d="M269 41C291 41 294 24 310 24S329 41 351 41C329 42 326 57 310 57S290 43 269 41Z" fill="#1a0612" stroke-width="2"/>
@@ -35,7 +36,8 @@ const mirrorSeal = `<svg class="mirror-seal" viewBox="0 0 620 246" fill="none" a
 // the configured title, dialogue and first picture for clients without scripts.
 export function renderStorybook(title: string, subtitle: string, firstSlide: string): string {
   return `<section id="scene" tabindex="0" aria-label="茶会插画" aria-roledescription="轮播图" data-phase="0" data-side="left">
- <div class="stage" aria-hidden="true"><noscript>${firstSlide}</noscript><div class="landscape"></div><div class="landscape"></div><div class="shadow-state guest"></div><div class="shadow-state host"></div><div class="toning"></div><div class="wash"></div></div>
+ <div class="stage" aria-hidden="true"><noscript>${firstSlide}</noscript><div class="landscape"></div><div class="landscape"></div><div class="shadow-state guest"></div><div class="shadow-state host"></div>
+  <div class="rift"></div><div class="rift reverse"></div><div class="toning"></div><div class="wash"></div></div>
  <div class="echoes" aria-hidden="true"><span id="echo1"></span><span id="echo2"></span><span id="echo3"></span><span id="echo4"></span></div>
  <div class="hero-center">
   <h1 id="hero-title" aria-label="${escapeHtml(title)}"><span class="tea-crest" aria-hidden="true">
@@ -70,7 +72,7 @@ export function renderStorybook(title: string, subtitle: string, firstSlide: str
  </svg>
 </span>
 <span class="tea-glints" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="wordmark" aria-hidden="true">${mirrorSeal}<img class="proper" src="/assets/sen-title0.webp" alt=""><img class="stain" src="/assets/sen-title0.webp" alt=""><img class="plainlogo" src="/assets/sen-title0.webp" alt=""><img class="otherlogo" src="/assets/sen-title1.webp" alt=""><span class="lostname" id="lostname"></span></span><span class="english" aria-hidden="true">${escapeHtml(title)}</span></h1>
-  <img class="flourish" src="/assets/sen-orn.webp" alt="" aria-hidden="true">
+  <img class="flourish" src="/assets/sen-orn.webp" width="854" height="107" alt="" aria-hidden="true">
   <div class="script-box">
    <button class="storyline" data-act="speak" data-dialogue type="button" aria-label="听下一句" title="下一句"><span class="sugar-heart" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21C7 17 1 13 1 7.6 1 1.4 9 0 12 6 15 0 23 1.4 23 7.6 23 13 17 17 12 21Z"/></svg></span><span class="mini-face" aria-hidden="true"><img class="normal" src="/assets/sen-face0.png" alt=""><img class="shadow" src="/assets/sen-face1.png" alt=""></span><span class="story-copy"><span class="story-speaker" id="who" data-speaker aria-hidden="true">爱丽丝</span><span id="words" data-line aria-hidden="true">${escapeHtml(subtitle)}</span></span><span class="nextword" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-chevron-right" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m9 18 6-6-6-6" /> </svg></span></button>
    <p id="voice" role="status" class="book-sr" aria-atomic="true"></p>

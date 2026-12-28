@@ -130,6 +130,9 @@ def run():
             expect(scene).to_have_attribute("data-phase", "1", timeout=5800)
             expect(speech).to_have_text("你也看见他了，对吧？")
             expect(scene).to_have_attribute("data-phase", "2", timeout=5000)
+            expect(root).not_to_have_class(ink)
+            expect(page.locator("#words .corrupt")).to_have_count(1)
+            expect(scene).to_have_attribute("data-phase", "4", timeout=9200)
             expect(root).to_have_class(ink)
             assert "MirrorInk" not in page.locator("#book-auto").evaluate(
                 "el => getComputedStyle(el).fontFamily"
@@ -141,15 +144,13 @@ def run():
             assert "MirrorInk" in page.locator(".filter-pill").first.evaluate(
                 "el => getComputedStyle(el).fontFamily"
             )
-            expect(page.locator("#words .corrupt")).to_have_count(1)
-            expect(scene).to_have_attribute("data-phase", "4", timeout=9200)
             expect(page.locator("[data-brand-name]")).to_have_text("奈亚的茶会")
             expect(scene).to_have_attribute("data-phase", "6", timeout=9900)
             expect(root).not_to_have_class(ink)
             expect(speech).to_have_text("爱丽丝？那是你的名字呀。")
             expect(scene).to_have_attribute("data-phase", "0", timeout=7500)
             expect(counter).to_have_text("2 / 3", timeout=5500)
-            expect(root).to_have_class(ink, timeout=9600)
+            expect(root).to_have_class(ink, timeout=17800)
             page.click("#restore-ink")
             expect(root).not_to_have_class(ink)
             expect(page.locator("#book-ink")).to_have_attribute("aria-pressed", "true")
@@ -166,6 +167,9 @@ def run():
             page.click("[data-pause]")
             page.click("[data-dialogue]")
             expect(scene).to_have_attribute("data-phase", "3")
+            expect(root).not_to_have_class(ink)
+            page.click("[data-dialogue]")
+            expect(scene).to_have_attribute("data-phase", "4")
             expect(root).to_have_class(ink)
             page.keyboard.press("Escape")
             expect(scene).to_have_attribute("data-phase", "0")

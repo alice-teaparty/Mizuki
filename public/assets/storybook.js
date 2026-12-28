@@ -56,7 +56,7 @@
     showInk(false);
   }
   function paintInk() {
-    const on = preview !== 0 || (opts.ink && phase >= 2 && phase <= 5);
+    const on = preview !== 0 || (opts.ink && phase >= 4 && phase <= 5);
     showInk(on);
   }
   function hint() {
@@ -76,7 +76,7 @@
     if (controller.paused()) return "演出已暂停。点绘本左下角的播放键继续。";
     if (!opts.automatic) return "点「窥视镜中」手动入镜。开启夜间自动入镜可循环播放。";
     if (!opts.ink) return "首页循环入镜和翻页，保留原文。按 Esc 跳过本轮。";
-    return "滚动浏览时仍会循环入镜和乱码。按 Esc 跳过本轮。";
+    return "客人消失后，红眼睁开时全页变为乱码。按 Esc 跳过本轮。";
   }
   function settings() {
     root.classList.toggle("ink-enabled", article() ? opts.reading : opts.ink);
@@ -218,6 +218,37 @@
   const beats = [0, 2600, 2600, 2700, 2700, 2800, 4200];
   const slowBeats = [0, 3600, 3600, 3900, 3900, 4200, 5400];
   const names = ["", "爱丽丝", "爱丽[縺]", "[繧｢繝ｪ]", "[縺ゅ]", "[繝]亚", "奈亚"];
+  // A few discrete exposures at the end of a line. Randomness affects only
+  // their registration and rhythm, never the order or length of the dialogue.
+  function planCut(n) {
+    const kind = n === 1 ? "guest" : n === 3 ? "reveal" : n === 6 ? "return" : "";
+    if (!kind) return null;
+    const main = n === 3;
+    const roll = (lo, hi) => lo + Math.random() * (hi - lo);
+    const ms = main ? roll(300, 420) : n === 1 ? roll(180, 250) : roll(210, 290);
+    const strength = (Math.random() < 0.5 ? -1 : 1) * roll(0.82, 1.16);
+    const center = roll(-2.2, 2.2);
+    // Two disjoint sets of horizontal strips reuse the *current* plate. No
+    // screenshot, canvas readback, copied text or per-frame page measurement.
+    const strips = (rows) => {
+      const points = rows.map(([top, height]) => {
+        const start = center + top + roll(-0.5, 0.5);
+        const y = start.toFixed(2) + "%";
+        const end = (start + height * roll(0.85, 1.13)).toFixed(2) + "%";
+        return "0 " + y + ",100% " + y + ",100% " + end + ",0 " + end;
+      });
+      return "polygon(" + points.join(",") + ")";
+    };
+    return {
+      kind,
+      duration: Math.round(ms * (opts.slow ? 1 : 0.8)),
+      stops: main ? [roll(0.22, 0.32), roll(0.46, 0.54), roll(0.71, 0.8), 1] : [roll(0.32, 0.44), 0.71, 1],
+      strength: strength * (main ? 1 : 0.61),
+      front: strips(main ? [[23, 1.4], [36, 4.4], [53, 1], [68, 1.8]] : [[37, 1.2], [43, 3.6]]),
+      back: strips(main ? [[30, 2.1], [42, 1.3], [47, 0.9], [62, 2.1]] : [[49, 1.1]]),
+      faint: !main && Math.random() < 0.25,
+    };
+  }
   function encoded(s) {
     try {
       return new TextDecoder("shift_jis")
@@ -275,6 +306,24 @@
       replay = within("[data-act=replay]"),
       voice = within("#voice");
     const identity = makeIdentity();
+    const stage = within(".stage");
+    let cut = null;
+    function clearCut() {
+      if (!root.hasAttribute("data-cut")) return;
+      delete root.dataset.cut;
+      for (const key of ["--rift-a", "--rift-b", "--rift-x", "--rift-ink"]) scene.style.removeProperty(key);
+    }
+    function expose(i) {
+      const main = cut.kind === "reveal";
+      const amount = cut.strength * [1, -0.53, 0.32, -0.15][i] * (cut.faint ? 0.48 : 1);
+      if (!root.hasAttribute("data-cut")) {
+        scene.style.setProperty("--rift-a", cut.front);
+        scene.style.setProperty("--rift-b", cut.back);
+        root.dataset.cut = cut.kind;
+      }
+      scene.style.setProperty("--rift-x", amount.toFixed(3));
+      scene.style.setProperty("--rift-ink", main ? [0.11, 0.2, 0.32, 0.45][i] : cut.faint ? 0.02 : 0.07);
+    }
     const record = new AbortController(),
       listen = (el, kind, cb, options = {}) =>
         el?.addEventListener(kind, cb, { ...options, signal: record.signal });
@@ -375,7 +424,6 @@
       const held = document.hidden || zen() || modal() || loading;
       scene.classList.toggle("sleeping", !visible || held);
       root.classList.toggle("sen-held", !!phase && (paused || held));
-      root.style.setProperty("--sen-beat", duration() + "ms");
       const label = pictures() ? chapter().name : "站点轮播";
       scene.setAttribute(
         "aria-label",
@@ -411,7 +459,9 @@
       else line.textContent = text;
     }
     function draw(n, type = false) {
+      clearCut();
       phase = n;
+      cut = still() ? null : planCut(n);
       beatEnds = 0;
       remaining = duration();
       scene.dataset.phase = String(n);
@@ -453,12 +503,34 @@
         !playing()
       );
     }
-    // Freeze the current beat on modal open, pause or tab hide so the font
-    // change stays in sync with the fading text when the reader returns.
+    // Dialogue and fracture share a single deadline. Late timers skip stale
+    // exposures, including after a slow frame, pause, hidden tab or resize.
     function stopClock() {
       clearTimeout(clock);
+      clearCut();
       if (beatEnds) remaining = Math.max(0, beatEnds - performance.now());
       beatEnds = 0;
+    }
+    function tick() {
+      if (blockedHere()) return stopClock();
+      const left = beatEnds - performance.now();
+      if (left <= 0) {
+        if (phase === 6) return exit();
+        draw(phase + 1);
+        schedule();
+        return;
+      }
+      let wait = left;
+      if (cut) {
+        const elapsed = cut.duration - left;
+        if (elapsed < 0) wait = -elapsed;
+        else {
+          const i = cut.stops.findIndex((end) => elapsed < end * cut.duration);
+          expose(i);
+          wait = cut.stops[i] * cut.duration - elapsed;
+        }
+      }
+      clock = setTimeout(tick, Math.ceil(wait));
     }
     function schedule() {
       stopClock();
@@ -473,12 +545,7 @@
         // the last line must still return to the loop when autoplay is on.
         if (phase === 6 && !looping()) return;
         beatEnds = performance.now() + remaining;
-        clock = setTimeout(() => {
-          if (blockedHere()) return;
-          if (phase === 6) return exit();
-          draw(phase + 1);
-          schedule();
-        }, remaining);
+        tick();
         return;
       }
       if (!looping() && (hover || focus)) return;
@@ -499,30 +566,38 @@
         }
       }, ms);
     }
-    function startImage(url) {
+    function startImage(url, priority = slot === -1 ? "high" : "auto") {
       const img = new Image();
       img.alt = "";
       img.decoding = "async";
       img.referrerPolicy = "no-referrer";
-      img.fetchPriority = slot === -1 ? "high" : "auto";
+      img.fetchPriority = priority;
       img.className = "scene-art";
       img.src = url;
       return img;
     }
-    function mirrorArt() {
-      const src = pictures() ? picture(index, true) : "";
-      for (const layer of scene.querySelectorAll(".shadow-state"))
-        layer.style.backgroundImage = src ? 'url("' + src + '")' : "none";
-    }
-    // Keep the original crossfade if the optional drip mask can't decode.
-    if (night() && CSS.supports("mask-composite", "intersect") && !scene.classList.contains("has-seep")) {
-      const mask = startImage(asset("seep.webp"));
-      mask
+    // Prepare each alternate illustration while the original is on screen.
+    // A missing decoration never blocks the clock or replaces a working image.
+    function decorate(el, src, property, task = version) {
+      if (!el) return;
+      startImage(src, "auto")
         .decode()
         .then(() => {
-          if (active) scene.classList.add("has-seep");
+          if (active && (task === null || task === version)) el.style.setProperty(property, 'url("' + src + '")');
         })
         .catch(() => {});
+    }
+    function preparePlate(book) {
+      stage.style.removeProperty("--plate");
+      stage.style.removeProperty("--reflection");
+      if (!book) return;
+      stage.style.setProperty("--plate", 'url("' + picture(index, false) + '")');
+      decorate(stage, picture(index, true), "--reflection");
+    }
+    // The flowers outlive a page turn. Only the reflection belongs to one plate.
+    if (night()) {
+      decorate(scene, asset("orn-white.webp"), "--ivory-rose", null);
+      decorate($("#mp-cover"), asset("rose-withered.webp"), "--black-rose", null);
     }
     async function swap(next, direction = 1, resize = false, then = null) {
       const task = ++version;
@@ -567,7 +642,6 @@
       const old = slot;
       slot = slot === 0 ? 1 : 0;
       const layer = slots[slot];
-      scene.classList.add("clear-imprint");
       if (initial) layer.style.transition = "none";
       layer.classList.toggle("classic-pic", !book);
       layer.replaceChildren();
@@ -584,14 +658,11 @@
       layer.classList.add("visible");
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
-          if (!obsolete()) {
-            layer.style.removeProperty("transition");
-            scene.classList.remove("clear-imprint");
-          }
+          if (!obsolete()) layer.style.removeProperty("transition");
         }),
       );
-      if (phase) mirrorArt();
-      else if (!initial || target !== next) draw(0, !initial);
+      preparePlate(book && ok);
+      if (!phase && (!initial || target !== next)) draw(0, !initial);
       controls();
       if (then) then();
       else schedule();
@@ -612,12 +683,11 @@
       autoRun = automatic;
       paused = false;
       spoken = 0;
-      mirrorArt();
       draw(still() ? 6 : 1);
       schedule();
     }
     function exit(resume = true) {
-      clearTimeout(clock);
+      stopClock();
       autoRun = false;
       returning = resume && !!phase && looping();
       paused = false;
@@ -820,6 +890,7 @@
       reserveLines,
       speedChange() {
         stopClock();
+        cut = still() ? null : planCut(phase);
         remaining = duration();
         schedule();
       },
@@ -835,7 +906,7 @@
         active = false;
         releaseLines();
         version++;
-        clearTimeout(clock);
+        stopClock();
         clearTimeout(typing);
         record.abort();
         observer?.disconnect();
@@ -847,9 +918,11 @@
           el.classList.remove("visible");
           el.replaceChildren();
         }
-        scene.classList.remove("through", "absent", "scramble", "paused", "clear-imprint");
+        scene.classList.remove("through", "absent", "scramble", "paused");
         scene.dataset.phase = "0";
-        for (const layer of scene.querySelectorAll(".shadow-state")) layer.style.backgroundImage = "none";
+        preparePlate(false);
+        scene.style.removeProperty("--ivory-rose");
+        $("#mp-cover")?.style.removeProperty("--black-rose");
       },
     };
   }
@@ -863,7 +936,6 @@
     phase = 0;
     clearPreview();
     root.classList.remove("faceless", "sen-held");
-    root.style.removeProperty("--sen-beat");
     delete root.dataset.phase;
     delete root.dataset.plate;
     const scene = $(".book-page #scene");
