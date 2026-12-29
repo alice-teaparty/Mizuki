@@ -357,7 +357,7 @@
       pictures() ? chapter().speech[spoken % chapter().speech.length] : lines[greeting % lines.length];
     const still = () => quiet() || zen();
     const picture = (n, mirror) =>
-      asset((phone.matches ? "pocket" : "art") + n + (mirror ? "1" : "0") + ".webp");
+      asset((phone.matches ? "pocket" : "art") + n + (mirror ? "1" : "0") + ".webp" + (n === 2 && mirror ? "?v=2" : ""));
     const setName = (b, t) => {
       b.title = t;
       b.setAttribute("aria-label", t);
