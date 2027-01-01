@@ -291,7 +291,9 @@ export function renderPostDetailPage(opts: {
 
     <div class="prose">${html}</div>
 
-    <div class="alice-divider" aria-hidden="true">♠　♦　♛　♥　♣</div>
+    <div class="alice-divider" aria-hidden="true">
+      <span>♠︎　<span class="suit-red">♦︎</span>　<span class="suit-crown">♛</span>　<span class="suit-red">♥︎</span>　♣︎</span>
+    </div>
 
     <div class="article-actions">
       <div style="display:flex;gap:8px;flex-wrap:wrap">
